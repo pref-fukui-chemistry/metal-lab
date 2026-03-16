@@ -1,0 +1,2907 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Metal Crystal Learning Lab (Integrated: BCC + FCC + HCP)</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #000; touch-action: none; font-family: sans-serif; }
+    #container { position: fixed; inset: 0; overflow: hidden; z-index: 0; }
+    #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+
+    /* ===== UI (BCC/FCC と同系) ===== */
+    #ui {
+  position: fixed; top: 10px; left: 10px;
+  background: rgba(252,252,252,0.99);
+  padding: 10px; border-radius: 14px;
+  /* 面取り＋盛り上がり（発光なし・外枠なし） */
+  border: none;
+  box-shadow:
+    inset 0 3px 3px rgba(255,255,255,0.95),
+    inset 0 -5px 6px rgba(0,0,0,0.28),
+    inset 4px 0 4px rgba(255,255,255,0.70),
+    inset -4px 0 6px rgba(0,0,0,0.22),
+    0 10px 22px rgba(0,0,0,0.55);
+  z-index: 1000; width: 245px; font-size: 12px;
+  max-height: 95vh; overflow-y: auto; transition: all 0.3s ease;
+  pointer-events: auto;
+}
+#ui.minimized { width: 120px; padding: 8px; overflow: hidden; height: auto; }
+    #ui.minimized .section, #ui.minimized .reset-btn { display: none; }
+
+    .ui-header { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom: 8px; }
+    .ui-title { font-weight:700; color:#0078d4; font-size:12px; line-height:1; }
+
+    .section { margin-bottom: 8px; border-bottom: 1px solid #ccc; padding-bottom: 6px; }
+    .title { font-weight: bold; color: #0078d4; display:block; margin-bottom:3px; }
+    .btn-group { display:flex; flex-wrap:wrap; gap:3px; margin-top:3px; align-items:center; }
+    button { flex:1; padding:6px; cursor:pointer; border:1px solid #bbb; background:#fff; border-radius:4px; font-size:10px; font-weight:bold; }
+    button.active { background:#0078d4; color:#fff; border-color:#005a9e; }
+    button:disabled { opacity:0.45; cursor:not-allowed; }
+    .count-display { font-family: monospace; font-weight:bold; width:20px; text-align:center; }
+    .color-p { width:25px; height:25px; border:2px solid #fff; box-shadow:0 0 2px #000; cursor:pointer; border-radius:50%; }
+    .color-p.active { border:2px solid #000; transform: scale(1.1); }
+    .full-btn { width: 100%; margin-top: 4px; }
+    .reset-btn { background:#ff4757; color:white; border:none; width:100%; padding:10px; margin-top:6px; border-radius:4px; font-weight:bold; }
+    .clip-grid { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
+    .slot-row { display:flex; gap:6px; margin-top:6px; }
+    .slot-row button { flex: 1; }
+
+    /* mode buttons */
+    .mode-row { display:flex; gap:6px; margin-top:6px; }
+    .mode-row button { flex: 1; }
+
+    #copyright-tag {
+      position: fixed;
+      bottom: 5px;
+      right: 10px;
+      font-size: 10px;
+      color: #ccc;
+      pointer-events: none;
+      z-index: 999;
+      user-select: none;
+    }
+
+    /* ===== README Modal ===== */
+    #readmeModal{
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+      padding: 14px;
+    }
+    #readmeModal.open{ display: flex; }
+    #readmePanel{
+      width: min(760px, 96vw);
+      max-height: min(84vh, 780px);
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.30);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    #readmeHeader{
+      display:flex; align-items:center; justify-content:space-between;
+      gap:10px;
+      padding:10px 12px;
+      border-bottom:1px solid rgba(0,0,0,0.12);
+      font-size:12px; font-weight:700;
+      color:#0078d4;
+    }
+    #readmeClose{
+      flex:0 0 auto;
+      padding:6px 10px;
+      border:1px solid #bbb;
+      background:#fff;
+      border-radius:6px;
+      font-size:11px; font-weight:700;
+      cursor:pointer;
+    }
+    #readmeBody{
+      padding:12px;
+      overflow:auto;
+      font-size:12px;
+      line-height:1.6;
+      color:#222;
+    }
+    #readmeBody h2{ margin:6px 0 6px; color:#111; }
+    #readmeBody h3{ margin:14px 0 6px; color:#111; }
+    #readmeBody h4{ margin:10px 0 4px; color:#111; font-size:12px; }
+    #readmeBody hr{ border:none; border-top:1px solid rgba(0,0,0,0.12); margin:10px 0; }
+  
+/* ===== Button hover: 面内が持ち上がるハイライト ===== */
+#ui button {
+  background: linear-gradient(180deg, #ffffff 0%, #f1f1f1 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.9),
+    inset 0 -1px 2px rgba(0,0,0,0.12),
+    0 1px 2px rgba(0,0,0,0.25);
+  transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+}
+#ui button:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffffff 0%, #e9e9e9 100%);
+  box-shadow:
+    inset 0 2px 2px rgba(255,255,255,0.95),
+    inset 0 -2px 3px rgba(0,0,0,0.22),
+    0 3px 6px rgba(0,0,0,0.45);
+  transform: translateY(-1px);
+}
+#ui button:active:not(:disabled) {
+  background: linear-gradient(180deg, #ededed 0%, #f8f8f8 100%);
+  box-shadow:
+    inset 0 3px 4px rgba(0,0,0,0.28);
+  transform: translateY(0);
+}
+
+/* ===== Active (ON) state: 色ではなく面でONを示す ===== */
+#ui button.active {
+  color: #111;
+  background: linear-gradient(180deg, #fefefe 0%, #dfe9ff 100%);
+  box-shadow:
+    inset 0 2px 2px rgba(255,255,255,0.95),
+    inset 0 -3px 4px rgba(0,0,0,0.25),
+    0 4px 8px rgba(0,0,0,0.45);
+}
+#ui button.active:hover:not(:disabled) {
+  color: #111;
+  background: linear-gradient(180deg, #ffffff 0%, #d6e4ff 100%);
+}
+
+/* ===== 全リセットボタン：危険操作として明確に ===== */
+#ui .reset-btn {
+  background: linear-gradient(180deg, #ff6b6b 0%, #e04848 100%);
+  color: #111;
+  box-shadow:
+    inset 0 2px 2px rgba(255,255,255,0.75),
+    inset 0 -3px 4px rgba(0,0,0,0.35),
+    0 4px 10px rgba(0,0,0,0.55);
+}
+#ui .reset-btn:hover {
+  background: linear-gradient(180deg, #ff7b7b 0%, #e85a5a 100%);
+}
+#ui .reset-btn:active {
+  background: linear-gradient(180deg, #e04848 0%, #ff6b6b 100%);
+}
+
+/* ===== トグル：レールは凹み、つまみは盛り上がり。ON/OFFは色で判別 ===== */
+.switch { position: relative; display:inline-block; width:44px; height:22px; }
+.switch input { opacity:0; width:0; height:0; position:absolute; }
+.switch .slider {
+  position:absolute; inset:0; cursor:pointer;
+  background: linear-gradient(180deg, #e2e2e2 0%, #f7f7f7 100%);
+  border-radius:999px;
+  box-shadow:
+    inset 0 3px 4px rgba(0,0,0,0.25),
+    inset 0 -1px 2px rgba(255,255,255,0.85);
+  transition: background .2s;
+}
+.switch .slider:before {
+  position:absolute; content:"";
+  width:18px; height:18px; left:2px; top:2px;
+  background: linear-gradient(180deg, #ffffff 0%, #e6e6e6 100%);
+  border-radius:50%;
+  box-shadow:
+    inset 0 1px 1px rgba(255,255,255,0.9),
+    inset 0 -2px 3px rgba(0,0,0,0.25),
+    0 3px 6px rgba(0,0,0,0.45);
+  transition: transform .2s;
+}
+.switch input:checked + .slider {
+  background: linear-gradient(180deg, #b7d3ff 0%, #e8f1ff 100%);
+}
+.switch input:checked + .slider:before { transform: translateX(22px); }
+</style>
+
+  <script async src="https://unpkg.com/es-module-shims@1.10.1/dist/es-module-shims.js"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+      "three-csg-ts": "https://unpkg.com/three-csg-ts@3.1.13/lib/esm/index.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="container"><canvas id="c"></canvas></div>
+
+  <div id="ui">
+    <div class="ui-header">
+      <span class="ui-title">操作パネル</span>
+      <label class="switch" title="操作パネルの表示/折りたたみ">
+        <input id="uiSwitch" type="checkbox" checked aria-label="操作パネルの表示/折りたたみ" />
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="section" id="modeSection">
+      <span class="title">0. モード切替</span>
+      <div class="mode-row">
+        <button id="modeBCC" type="button">BCC</button>
+        <button id="modeFCC" type="button">FCC</button>
+        <button id="modeHCP" type="button">HCP</button>
+ <button id="modeABCA" type="button">ABCA</button>
+      </div>    </div>
+
+    <div class="section">
+  <span class="title">1. 全体の広がり</span>
+  <div id="cubicSizeGroup">
+    <div class="btn-group"> X: 
+      <button onclick="changeGrid('x', -1)">-</button><span id="val-x" class="count-display">1</span><button onclick="changeGrid('x', 1)">+</button>
+    </div>
+    <div class="btn-group" style="margin-top:4px;"> Y: 
+      <button onclick="changeGrid('y', -1)">-</button><span id="val-y" class="count-display">1</span><button onclick="changeGrid('y', 1)">+</button>
+    </div>
+    <div class="btn-group" style="margin-top:4px;"> Z: 
+      <button onclick="changeGrid('z', -1)">-</button><span id="val-z" class="count-display">1</span><button onclick="changeGrid('z', 1)">+</button>
+    </div>
+  </div>
+  <div id="hcpSizeGroup" style="display:none;">
+    <div class="btn-group"> 積層: 
+      <button onclick="changeGrid('y', -1)">-</button><span id="val-hcp-y" class="count-display">1</span><button onclick="changeGrid('y', 1)">+</button>
+    </div>
+    <div class="btn-group" style="margin-top:4px;"> 平面: 
+      <button onclick="changeGrid('range', -1)">-</button><span id="val-hcp-range" class="count-display">1</span><button onclick="changeGrid('range', 1)">+</button>
+    </div>
+  </div>
+</div>
+<div class="section" id="hcpLayerModeSection" style="display:none;">
+  <span class="title">中間層モード（平面=1の時のみ）</span>
+  <div id="cLayerRow" class="btn-group" style="margin-top:4px;"> C層: 
+ <button id="c3" class="active" onclick="setLayerMode('C', 3)">3</button> 
+ <button id="c6" onclick="setLayerMode('C', 6)">6</button> 
+ </div>
+<div class="btn-group"> B層: 
+    <button id="b3" class="active" onclick="setLayerMode('B', 3)">3</button>
+    <button id="b6" onclick="setLayerMode('B', 6)">6</button>
+  </div>
+ </div>
+
+<div class="section">
+  <span class="title">2. 切断機能</span>
+  <div id="cubicCutGroup">
+    <div class="clip-grid">
+      <button id="btnX" onclick="toggleClip('X')">X: OFF</button>
+      <button id="btnY" onclick="toggleClip('Y')">Y: OFF</button>
+      <button id="btnZ" onclick="toggleClip('Z')">Z: OFF</button>
+      <button id="btnD" onclick="toggleClip('D')">対角線: OFF</button>
+    </div>
+  </div>
+  <div id="hcpCutGroup" style="display:none;">
+    <button id="cutUD" onclick="toggleCut('UD')">上下面: OFF</button>
+    <button id="cutSide" onclick="toggleCut('Side')" style="margin-top:4px;">側面(六角柱): OFF</button>
+ <button id="cutDiag" onclick="toggleCut('Diag')" style="margin-top:4px;">対角線: OFF</button>
+  </div>
+  <button id="lightBtn" class="full-btn" onclick="toggleLightMode()" style="margin-top:8px;">軽量モード: OFF</button>
+ <button id="bgWhiteBtn" class="full-btn" onclick="toggleBgWhite()" style="margin-top:6px; display:none;">背景白（空隙観察 HCP ABCA連動）: OFF</button>
+
+</div>
+
+
+<div class="section" id="abcaFccSection" style="display:none;">
+ <span class="title">FCC抽出</span>
+ <button id="fccBtn" onclick="toggleFcc()">A層(上下)中心のみ: OFF</button>
+</div>
+<div class="section">
+  <span class="title">3. ペイント設定</span>
+      <div class="btn-group" id="palette">
+        <div class="color-p active" id="p-blue" style="background:#1e90ff;" data-col="0x1e90ff"></div>
+        <div class="color-p" id="p-red" style="background:#ff4757;" data-col="0xff4757"></div>
+        <div class="color-p" id="p-yellow" style="background:#ffda79;" data-col="0xffda79"></div>
+        <div class="color-p" id="p-silver" style="background:#d1d8e0;" data-col="0xd1d8e0"></div>
+      </div>
+      <button id="markA6Btn" class="full-btn" onclick="toggleAOuterSixRed()" style="margin-top:8px;display:none;">A層(上下) 外側6原子を赤で表示: OFF</button>
+<button id="allColorBtn" class="full-btn" onclick="toggleAllColorMode()" style="margin-top:8px;">全原子を選択色に: OFF</button>
+  <button id="layerColorBtn" class="full-btn" onclick="toggleLayerColorMode()" style="margin-top:6px; display:none;">層別色分け: OFF</button>
+  <button id="undoBtn" class="full-btn" onclick="undoPaint()" style="margin-top:6px;">UNDO（ペイント取り消し）</button>
+    </div>
+
+    <div class="section">
+      <span class="title">4. 保存 / 呼び出し（3つまで）</span>
+      <div class="slot-row">
+        <button id="save1" onclick="saveState(1)">保存1</button>
+        <button id="load1" onclick="loadState(1)">呼出1</button>
+      </div>
+      <div class="slot-row">
+        <button id="save2" onclick="saveState(2)">保存2</button>
+        <button id="load2" onclick="loadState(2)">呼出2</button>
+      </div>
+      <div class="slot-row">
+        <button id="save3" onclick="saveState(3)">保存3</button>
+        <button id="load3" onclick="loadState(3)">呼出3</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <span class="title">5. README / 利用方法</span>
+      <button class="full-btn" onclick="openReadme()">README を表示</button>
+    </div>
+
+    <button class="reset-btn" onclick="resetAll()">全リセット</button>
+  </div>
+
+  <!-- README Modal -->
+  <div id="readmeModal" role="dialog" aria-modal="true" aria-label="README">
+    <div id="readmePanel" role="document">
+      <div id="readmeHeader">
+        <span id="readmeHeaderTitle">README（利用方法）</span>
+        <button id="readmeClose" type="button">閉じる</button>
+      </div>
+      <div id="readmeBody"></div>
+    </div>
+  </div>
+
+  <div id="copyright-tag">© Pref.fukui Chemistry Lab</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // ===== CSG loader =====
+    let CSG = null;
+    try { CSG = (await import('three-csg-ts')).CSG; } catch (e) { console.warn('CSG load failed:', e); }
+
+    // ===== App Storage (統合版は独立キー：単体版を絶対に上書きしない) =====
+    const APP_STORAGE_PREFIX = 'pref-fukui-chemistry_metal_integrated_step1-4_v1';
+
+    // ===== README bodies (BCC/FCC 単体版から同文) =====
+    const README_BCC = `
+
+<h2>BCC Structure Learning Lab</h2>
+<p style="font-size:11px; color:#666;">© Pref.fukui Chemistry Lab</p>
+<hr/>
+<h3>概要</h3>
+<p>
+<strong>BCC Structure Learning Lab</strong> は、高等学校化学を中心とした教育現場において、
+          <strong>体心立方格子（BCC：Body-Centered Cubic lattice）</strong> を、三次元的な操作を通して理解することを目的とした、
+          Webブラウザ上で動作する学習用シミュレーション教材です。
+        </p>
+<p>
+          本教材では、BCC構造を
+          <strong>単位格子としてのBCC</strong> と <strong>結晶格子として空間に広がるBCC</strong> という視点から可視化し、
+          単位格子内の原子配置（8頂点＋体心）、隣接する単位格子とのつながり、結晶全体としての構造、切断面に現れる原子配列を、
+          直感的な操作を通して観察・理解できることを特徴としています。
+        </p>
+<p style="font-size:11px; color:#666;">
+          ※ BCCは層構造（ABAB/ABCABC）を主軸とする最密充填構造とは異なるため、本教材では「立方格子としての規則性」と
+          「体心原子の意味」を重視して観察できるように設計しています。
+        </p>
+<hr/>
+<h3>動作環境</h3>
+<ul>
+<li>Google Chrome / Microsoft Edge / Safari / Firefox（最新版推奨）</li>
+<li>インストール不要（Webブラウザ上で動作）</li>
+<li>PC・タブレットでの使用を推奨</li>
+</ul>
+<p style="font-size:11px; color:#666;">※ スマートフォンでは操作性が低下する場合があります。</p>
+<hr/>
+<h3>基本操作</h3>
+<ul>
+<li><strong>ドラッグ</strong>：視点の回転</li>
+<li><strong>ホイール / トラックパッド</strong>：拡大・縮小</li>
+<li><strong>原子をクリック</strong>：選択中の色でペイント</li>
+<li><strong>原子をドラッグ</strong>：移動（切断が有効な場合でも、切断形状を保ったまま移動します）</li>
+</ul>
+<hr/>
+<h3>描画モードについて（重要）</h3>
+<ul>
+<li><strong>高精細モード（CSG）［デフォルト］</strong>：計算により原子を実際に切断し、切断面を立体的に表示します。</li>
+<li><strong>軽量モード（Clipping）</strong>：表示上の切断処理により描画負荷を軽減します。端末性能が低い場合に有効です。</li>
+</ul>
+<p>操作パネルの「軽量モード」ボタンで切り替えることができます。</p>
+<hr/>
+<h3>主な機能</h3>
+<h4>1. 格子サイズの調整</h4>
+<p>
+          X・Y・Z方向それぞれについて単位格子の個数を増減できます。体心立方格子が空間に周期的に広がる様子を、
+          任意のサイズで観察できます。
+        </p>
+<h4>2. 境界切断機能</h4>
+<p>
+          格子の境界を切断し、外形・内部配列・切断面の原子の並びを観察できます。
+          体心原子が切断面に現れる条件や、立方格子としての規則性を視覚的に確認できます。
+        </p>
+<h4>3. ペイント機能</h4>
+<p>
+          原子ごとの着色により、構造の理解を助けます。角原子と体心原子の対応、隣接関係の追跡などに活用できます。
+        </p>
+<h4>ペイントの取り消し（UNDO）</h4>
+<p>
+          原子を誤ってペイントしてしまった場合に備えて、<strong>直前のペイント操作を1回だけ取り消す（UNDO）</strong>ことができます。
+        </p>
+<ul>
+<li>UNDOは<strong>色の変更（ペイント）</strong>のみを取り消します。</li>
+<li>視点移動、格子サイズの変更、切断設定などはUNDOの対象ではありません。</li>
+</ul>
+<h4>学習状態の保存・呼び出し</h4>
+<p>
+          学習の途中で、現在の表示状態を<strong>最大3つまで保存</strong>することができます。
+          保存した状態は、いつでも呼び出して再表示することができ、構造の比較や考察に活用できます。
+        </p>
+<p style="font-size:11px; color:#666;">
+          ※ 保存された状態は、使用している端末・ブラウザ内に保存されます。<br/>
+          同じ端末・ブラウザであれば、ページを閉じて再度開いた場合でも呼び出すことができます。<br/>
+          ただし、ブラウザのデータを削除した場合や、別の端末を使用した場合には保存内容は引き継がれません。
+        </p>
+<hr/>
+<hr/>
+<h3>利用条件・著作権</h3>
+<ul>
+<li>本教材は教育目的での利用に限り、無償で使用できます。</li>
+<li>商用利用・無断再配布は禁止します。</li>
+<li>著作権は © Pref.fukui Chemistry Lab</li>
+</ul>
+<hr/>
+<h3>免責事項</h3>
+<p>本教材は、高等学校化学の学習支援を目的として作成されたものです。<br/>
+教材内容の妥当性には十分配慮していますが、すべての利用環境や学習状況において学習成果を保証するものではありません。<br/>
+本教材の利用により生じた直接的または間接的な不利益について、制作者は責任を負いかねます。</p>
+
+<hr/>
+
+<h3>開発者より</h3>
+<p>
+          本教材が、学習者の「立体的に理解できた」という実感、教員の説明負担の軽減、結晶構造の理解支援につながることを願って制作しました。
+        </p>
+<p></p>
+
+    `;
+
+    const README_FCC = `
+
+<h2>FCC Structure Learning Lab</h2>
+<p style="font-size:11px; color:#666;">© Pref.fukui Chemistry Lab</p>
+<hr/>
+<h3>概要</h3>
+<p>
+<strong>FCC Structure Learning Lab</strong> は、高等学校化学を中心とした教育現場において、
+          <strong>面心立方格子（FCC：Face-Centered Cubic lattice）</strong> を、三次元的な操作を通して理解することを目的とした、
+          Webブラウザ上で動作する学習用シミュレーション教材です。
+        </p>
+<p>
+          本教材では、FCC構造を
+          <strong>単位格子としてのFCC</strong> と <strong>結晶格子として空間に広がるFCC</strong> という視点から可視化し、
+          単位格子内の原子配置、隣接する単位格子とのつながり、結晶全体としての構造、切断面に現れる原子配列を、
+          直感的な操作を通して観察・理解できることを特徴としています。
+        </p>
+<hr/>
+<h3>動作環境</h3>
+<ul>
+<li>Google Chrome / Microsoft Edge / Safari / Firefox（最新版推奨）</li>
+<li>インストール不要（Webブラウザ上で動作）</li>
+<li>PC・タブレットでの使用を推奨</li>
+</ul>
+<p style="font-size:11px; color:#666;">※ スマートフォンでは操作性が低下する場合があります。</p>
+<hr/>
+<h3>基本操作</h3>
+<ul>
+<li><strong>ドラッグ</strong>：視点の回転</li>
+<li><strong>ホイール / トラックパッド</strong>：拡大・縮小</li>
+<li><strong>原子をクリック</strong>：選択中の色でペイント</li>
+<li><strong>原子をドラッグ</strong>：移動（切断が有効な場合でも、切断形状を保ったまま移動します）</li>
+</ul>
+<hr/>
+<h3>描画モードについて（重要）</h3>
+<ul>
+<li><strong>高精細モード（CSG）［デフォルト］</strong>：計算により原子を実際に切断し、切断面を立体的に表示します。</li>
+<li><strong>軽量モード（Clipping）</strong>：表示上の切断処理により描画負荷を軽減します。端末性能が低い場合に有効です。</li>
+</ul>
+<p>操作パネルの「軽量モード」ボタンで切り替えることができます。</p>
+<hr/>
+<h3>主な機能</h3>
+<h4>1. 格子サイズの調整</h4>
+<p>X・Y・Z方向それぞれについて単位格子の個数を増減できます。</p>
+<h4>2. 境界切断機能</h4>
+<p>格子の境界を切断し、外形・内部配列・切断面の原子の並びを観察できます。</p>
+<h4>3. ペイント機能</h4>
+<p>原子ごとの着色により、構造の理解を助けます。</p>
+<h4>ペイントの取り消し（UNDO）</h4>
+<p>
+          原子を誤ってペイントしてしまった場合に備えて、<strong>直前のペイント操作を1回だけ取り消す（UNDO）</strong>ことができます。
+        </p>
+<ul>
+<li>UNDOは<strong>色の変更（ペイント）</strong>のみを取り消します。</li>
+<li>視点移動、格子サイズの変更、切断設定などはUNDOの対象ではありません。</li>
+</ul>
+<h4>学習状態の保存・呼び出し</h4>
+<p>
+          学習の途中で、現在の表示状態を<strong>最大3つまで保存</strong>することができます。
+          保存した状態は、いつでも呼び出して再表示することができ、構造の比較や考察に活用できます。
+        </p>
+<p style="font-size:11px; color:#666;">
+          ※ 保存された状態は、使用している端末・ブラウザ内に保存されます。<br/>
+          同じ端末・ブラウザであれば、ページを閉じて再度開いた場合でも呼び出すことができます。<br/>
+          ただし、ブラウザのデータを削除した場合や、別の端末を使用した場合には保存内容は引き継がれません。
+        </p>
+<hr/>
+<h3>利用条件・著作権</h3>
+<ul>
+<li>本教材は教育目的での利用に限り、無償で使用できます。</li>
+<li>商用利用・無断再配布は禁止します。</li>
+<li>著作権は © Pref.fukui Chemistry Lab</li>
+</ul>
+<hr/>
+<h3>免責事項</h3>
+<p>本教材は、高等学校化学の学習支援を目的として作成されたものです。<br/>
+教材内容の妥当性には十分配慮していますが、すべての利用環境や学習状況において学習成果を保証するものではありません。<br/>
+本教材の利用により生じた直接的または間接的な不利益について、制作者は責任を負いかねます。</p>
+
+<hr/>
+
+<h3>開発者より</h3>
+<p>本教材が、学習者の「立体的に理解できた」という実感、教員の説明負担の軽減、結晶構造の理解支援につながることを願って制作しました。</p>
+<p></p>
+
+    `;
+
+    const README_HCP = `
+
+<h2>HCP (ABAB) Structure Learning Lab</h2>
+<p style="font-size:11px; color:#666;">
+          © Pref.fukui Chemistry Lab
+        </p>
+<hr/>
+<h3>概要</h3>
+<p>
+<strong>FCC Structure Learning Lab</strong> は、高等学校化学を中心とした教育現場において、
+          <strong>結晶構造（最密充填構造：HCP / FCC）</strong>の理解を深めることを目的として制作された、
+          Webブラウザ上で動作する学習用シミュレーション教材です。
+        </p>
+<p>原子配列を三次元的に可視化し、</p>
+<ul>
+<li>層構造（A層・B層）の関係</li>
+<li>中間層の配置と違い</li>
+<li>結晶の外形と切断面</li>
+<li>原子の位置関係と空間的な並び</li>
+</ul>
+<p>を、直感的な操作を通して観察・理解できることを特徴としています。</p>
+<hr/>
+<h3>動作環境</h3>
+<ul>
+<li>Google Chrome / Microsoft Edge / Safari / Firefox（最新版推奨）</li>
+<li>インストール不要（Webブラウザ上で動作）</li>
+<li>PC・タブレットでの使用を推奨</li>
+</ul>
+<p style="font-size:11px; color:#666;">
+          ※ スマートフォンでは操作性が低下する場合があります。
+        </p>
+<hr/>
+<h3>基本操作</h3>
+<ul>
+<li><strong>ドラッグ</strong>：視点の回転</li>
+<li><strong>ホイール / トラックパッド</strong>：拡大・縮小</li>
+<li><strong>原子をクリック</strong>：選択中の色でペイント</li>
+<li><strong>原子をドラッグ</strong>：移動（一定距離以内で元の位置に戻ります）</li>
+</ul>
+<hr/>
+<h3>主な機能</h3>
+<h4>1. 全体の広がり</h4>
+<p>平面方向・積層方向の広がりを自由に調整できます。</p>
+<h4>2. 中間層モード（平面 = 1 のとき）</h4>
+<ul>
+<li>B層の原子数（3 / 6）を切り替え可能</li>
+<li>積層数を増やしても、中間層構造を維持して観察できます</li>
+</ul>
+<h4>3. 切断機能</h4>
+<ul>
+<li>上下面の切断</li>
+<li>側面（六角柱）の切断</li>
+</ul>
+<p>結晶の外形と内部構造の関係を視覚的に理解できます。</p>
+<h4>4. ペイント機能</h4>
+<ul>
+<li>原子ごとの着色</li>
+<li>層別色分けモードによる構造把握</li>
+</ul>
+ 追記（確定） 
+<h4>ペイントの取り消し（UNDO）</h4>
+<p>
+          原子を誤ってペイントしてしまった場合に備えて、<strong>直前のペイント操作を1回だけ取り消す（UNDO）</strong>ことができます。
+        </p>
+<ul>
+<li>UNDOは<strong>色の変更（ペイント）</strong>のみを取り消します。</li>
+<li>視点移動、格子サイズの変更、切断設定などはUNDOの対象ではありません。</li>
+<li>（状態保存機能を併用する場合）保存/呼び出しは「学習途中の状態を記録して比較する」ための機能で、UNDOは「直前の塗り直しを戻す」ための機能です。目的が異なります。</li>
+</ul>
+ 追記（確定＋永続化前提） 
+<h4>学習状態の保存・呼び出し</h4>
+<p>
+          学習の途中で、現在の表示状態を<strong>最大3つまで保存</strong>することができます。
+          保存した状態は、いつでも呼び出して再表示することができ、構造の比較や考察に活用できます。
+        </p>
+<p>保存される内容には、</p>
+<ul>
+<li>原子の配置</li>
+<li>切断の状態</li>
+<li>原子の色分け</li>
+<li>視点（見ている向き）</li>
+</ul>
+<p>などが含まれます。同じ番号に保存すると、以前の内容は上書きされます。</p>
+<p>
+          この機能を使うことで、たとえば
+        </p>
+<ul>
+<li>切断前と切断後の構造を切り替えて比較する</li>
+<li>B層の原子数（3個／6個）の違いを保存して見比べる</li>
+<li>色分けを用いた層構造の説明を一時的に記録する</li>
+</ul>
+<p>といった学習が行いやすくなります。</p>
+<p style="font-size:11px; color:#666;">
+          ※ 保存された状態は、使用している端末・ブラウザ内に保存されます。<br/>
+          同じ端末・ブラウザであれば、ページを閉じて再度開いた場合でも呼び出すことができます。<br/>
+          ただし、ブラウザのデータを削除した場合や、別の端末を使用した場合には保存内容は引き継がれません。
+        </p>
+<hr/>
+<hr/>
+<h3>利用条件・著作権</h3>
+<ul>
+<li>本教材は教育目的での利用に限り、無償で使用できます。</li>
+<li>商用利用・無断再配布は禁止します。</li>
+<li>著作権は © Pref.fukui Chemistry Lab</li>
+</ul>
+<hr/>
+<h3>免責事項</h3>
+<p>本教材は、高等学校化学の学習支援を目的として作成されたものです。<br/>
+教材内容の妥当性には十分配慮していますが、すべての利用環境や学習状況において学習成果を保証するものではありません。<br/>
+本教材の利用により生じた直接的または間接的な不利益について、制作者は責任を負いかねます。</p>
+
+<hr/>
+
+<h3>開発者より</h3>
+<p>本教材が、</p>
+<ul>
+<li>学習者の「立体的に理解できた」という実感</li>
+<li>教員の説明負担の軽減</li>
+<li>空間構造の理解を必要とする学習内容の支援</li>
+</ul>
+<p>につながることを願って制作しました。</p>
+<p></p>
+
+    `;
+const README_ABCA = `
+<h2>ABCA（ABCABC）構造 学習用 README</h2>
+<p style="font-size:11px; color:#666;">© Pref.fukui Chemistry Lab</p>
+<hr/>
+<pre style="white-space:pre-wrap;word-break:break-word;">ABCA（ABCABC）構造 学習用 README
+
+【概要】
+本教材は、高等学校化学における金属結晶の「最密充填構造」の理解を目的として制作された、
+Webブラウザ上で動作する学習用シミュレーション教材です。
+ABCA（ABCABC）構造は、面心立方構造（FCC）と同等の最密充填を、
+層の積み重なり方という視点から観察できる構造です。
+
+本教材では、ABAB（HCP）構造との比較を通して、
+「同じ最密充填でも、積層順序が異なると結晶構造が変わる」ことを
+三次元的に理解することを目的としています。
+
+【本教材で扱う構造について】
+ABCA 構造は、A 層・B 層・C 層が順に積み重なり、
+その後再び A 層に戻る（ABCABC…）積層構造です。
+
+各層は同じ最密充填平面ですが、
+B 層・C 層は A 層に対して平面内で位置がずれて配置されています。
+この積層順序の違いによって、
+ABAB（HCP）構造とは異なる結晶構造が生じます。
+
+【学習の観点】
+- 最密充填構造では、1 層あたりの原子の並びは同じであること
+- 結晶構造の違いは「層の並び順」によって生じること
+- ABAB（HCP）と ABCA（FCC 相当）の共通点と相違点
+
+【動作環境】
+- Google Chrome / Microsoft Edge / Safari / Firefox（最新版推奨）
+- インストール不要（Webブラウザ上で動作）
+- PC・タブレットでの使用を推奨
+※ スマートフォンでは操作性が低下する場合があります。
+
+【基本操作】
+- ドラッグ：結晶全体の回転
+- ホイール／トラックパッド：拡大・縮小
+- 切断表示：結晶内部や積層構造の観察
+- 表示切替：層構造・切断面の比較
+
+【描画モードについて】
+- 高精細モード：原子を実際に切断した形状として描画し、
+  切断面や層の重なりを立体的に表示します。
+- 軽量モード：表示上の切断処理により、描画負荷を軽減します。
+
+端末性能に応じて切り替えて使用してください。
+
+【学習上の注意】
+- 表示されている原子は、実際の原子の大きさや距離を
+  厳密に再現したものではありません。
+- 本教材は、定性的な理解を目的としたモデルです。
+- 原子が「接している」「切断される」ように見えるのは、
+  理解を助けるための表現です。
+
+【利用条件・著作権】
+- 本教材は教育目的での利用に限り、無償で使用できます。
+- 商用利用・無断再配布は禁止します。
+- 著作権は © Pref.fukui Chemistry Lab
+
+【免責事項】
+本教材は、高等学校化学の学習支援を目的として作成されたものです。
+教材内容の妥当性には十分配慮していますが、
+すべての利用環境や学習状況において学習成果を保証するものではありません。
+本教材の利用により生じた直接的または間接的な不利益について、
+制作者は責任を負いかねます。
+
+【開発者より】
+本教材が、最密充填構造の理解や、
+ABAB 構造と ABCA 構造の違いを立体的に捉える助けとなり、
+教科書だけでは把握しにくい結晶構造の規則性を
+学習者自身の操作によって発見する一助となることを願っています。
+</pre>
+
+`;
+
+
+    // ===== UI / README wiring =====
+    const readmeModal = document.getElementById('readmeModal');
+    const readmeClose = document.getElementById('readmeClose');
+    const readmeBody = document.getElementById('readmeBody');
+    window.openReadme = () => readmeModal.classList.add('open');
+    function closeReadme(){ readmeModal.classList.remove('open'); }
+    readmeClose.addEventListener('click', closeReadme);
+    readmeModal.addEventListener('click', (e) => { if (e.target === readmeModal) closeReadme(); });
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && readmeModal.classList.contains('open')) closeReadme(); });
+
+    // UI minimize switch
+    const uiSwitch = document.getElementById('uiSwitch');
+    const uiEl = document.getElementById('ui');
+    function setUIMinimized(minimized){
+      uiEl.classList.toggle('minimized', minimized);
+      uiSwitch.checked = !minimized;
+    }
+    uiSwitch.addEventListener('change', () => setUIMinimized(!uiSwitch.checked));
+    window.toggleUI = function(){ uiSwitch.checked = !uiSwitch.checked; setUIMinimized(!uiSwitch.checked); };
+
+    // ===== App scene =====
+    const canvas = document.getElementById('c');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true });
+    renderer.localClippingEnabled = true;
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.setPixelRatio(window.devicePixelRatio);
+
+    const scene = new THREE.Scene();
+    // ===== Background helper (dark default; white only for HCP/ABCA learning) =====
+function applySceneBackground(useWhite){
+  const hex = useWhite ? 0xffffff : 0x000000;
+  scene.background = new THREE.Color(hex);
+  renderer.setClearColor(hex, 1);
+  document.body.style.background = useWhite ? '#fff' : '#000';
+}
+// [BLUE] 空隙観察のための背景白トグル。
+// HCP / ABCA で観察条件を揃えるため連動させている。
+// 黒背景が基本、白は補助。
+let sharedBgWhite = false; // HCP/ABCAで連動する背景白状態
+applySceneBackground(false);
+
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(15, 12, 20);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    const mainLight = new THREE.DirectionalLight(0xffffff, 2.5);
+    scene.add(mainLight);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+
+    const AppCtx = { THREE, CSG, scene, camera, renderer, controls, mainLight };
+// ABCA↔FCC: カメラ往復用スナップショット（position/target）
+// [BLUE] ABCA ↔ FCC 比較学習用カメラスナップショット。
+// 視点を往復で再現し、構造比較をしやすくするための設計判断。
+// 一般化せず ABCA/FCC に限定（事故防止）。
+let abcaCamSnapshot = null;
+
+
+    // =================== YELLOW ZONE ===================
+// このアプリにおける「唯一の状態変更入口」。
+// - 状態変更 → 再構築 → カメラ調整 → UI同期 の順序をここで固定する。
+// - モードごとの rebuild / camera / ui を分離しているのは
+//   既存機能を壊さず、安全に拡張・修正するため。
+// - 直接 state を変更して再描画する実装は禁止。
+// ===================================================
+// ===== Unified template (唯一の入口) =====
+    function applyAppState(mutator, opts = {}){
+      const { rebuild = true, camera: doCamera = true, ui = true } = opts;
+      if (typeof mutator === 'function') mutator();
+      if (rebuild) {
+        App.currentMode.rebuild(AppCtx);
+        if (doCamera) App.currentMode.adjustCamera(AppCtx);
+      }
+      if (ui) App.currentMode.syncUI(AppCtx);
+    }
+
+    // ===== Common helpers =====
+    function flash(btnId, text){
+      const b = document.getElementById(btnId);
+      if (!b) return;
+      const old = b.innerText;
+      b.innerText = text;
+      setTimeout(() => b.innerText = old, 600);
+    }
+
+    function storageKey(modeKey, slot){
+      return `${APP_STORAGE_PREFIX}_${modeKey}_slot${slot}`;
+    }
+
+    // ===== Mode factory: Cubic (BCC/FCC) =====
+    function createCubicMode(kind){
+      // Kind-specific constants
+      const isBCC = (kind === 'BCC');
+      const STORAGE_MODE_KEY = kind;
+
+      // Geometry / lattice constants (単体版と同値)
+      const R_TRUE = 1.0;
+      const EPS_CONTACT = isBCC ? 0.012 : 0.0;
+      const R_DRAW = R_TRUE * (1 + EPS_CONTACT);
+      const R = isBCC ? R_TRUE : 1.0;
+      const a = isBCC ? (4 * R_TRUE / Math.sqrt(3)) : (2 * Math.sqrt(2) * R);
+      // [BLUE] 操作感を優先した経験的パラメータ。
+// 数式の厳密さより、教育現場での体感操作性を重視。
+const SNAP_THRESHOLD = (isBCC ? R_TRUE : R) * 0.8;
+
+      // Mode state (グローバル禁止：モード内に閉じ込める)
+      let atoms = [];              // { group, key }
+      let atomColorMap = new Map();
+      let gridCount = { x: 1, y: 1, z: 1 };
+      let clippingStates = { X: false, Y: false, Z: false, D: false };
+      let selectedColor = 0x1e90ff;
+      let lightMode = false;
+
+      let allColorMode = false;
+      let allColorSelectedColor = 0x1e90ff;
+      let allColorAppliedSet = new Set();
+      let allColorSnapshot = null;
+
+      let lastPaintAction = null; // { key, hadPrev, prevColor }
+
+      // caches
+      const cutGeomCache = new Map();
+
+      // geometries
+      const sphereGeomRender = new THREE.SphereGeometry(R_DRAW, 32, 32);
+      const sphereGeomCSG = new THREE.SphereGeometry(R_DRAW, 18, 12);
+      const circleGeomCap = new THREE.CircleGeometry(R_DRAW, 32);
+
+      // diagonal plane
+      const diagNormal = new THREE.Vector3(1, 0, 1).normalize();
+      // global planes (world space)
+      const globalPlanes = {
+        xP: new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1000),
+        xN: new THREE.Plane(new THREE.Vector3( 1, 0, 0), 1000),
+        yP: new THREE.Plane(new THREE.Vector3(0, -1, 0), 1000),
+        yN: new THREE.Plane(new THREE.Vector3(0,  1, 0), 1000),
+        zP: new THREE.Plane(new THREE.Vector3(0, 0, -1), 1000),
+        zN: new THREE.Plane(new THREE.Vector3(0, 0,  1), 1000),
+        dP: new THREE.Plane(diagNormal.clone().negate(), 1000)
+      };
+      const planeList = [
+        globalPlanes.xP, globalPlanes.xN,
+        globalPlanes.yP, globalPlanes.yN,
+        globalPlanes.zP, globalPlanes.zN,
+        globalPlanes.dP
+      ];
+
+      // event handlers
+      let cleanupEvents = null;
+
+      function disposeAtoms(scene){
+        atoms.forEach(at => {
+          at.group.traverse(c => { if (c.isMesh) { c.geometry?.dispose?.(); c.material?.dispose?.(); } });
+          scene.remove(at.group);
+        });
+        atoms = [];
+      }
+
+      function updateGlobalPlaneConstants(){
+        const totalW = gridCount.x * a;
+        const totalH = gridCount.y * a;
+        const totalD = gridCount.z * a;
+        globalPlanes.xP.constant = clippingStates.X ? totalW/2 : 1000;
+        globalPlanes.xN.constant = clippingStates.X ? totalW/2 : 1000;
+        globalPlanes.yP.constant = clippingStates.Y ? totalH/2 : 1000;
+        globalPlanes.yN.constant = clippingStates.Y ? totalH/2 : 1000;
+        globalPlanes.zP.constant = clippingStates.Z ? totalD/2 : 1000;
+        globalPlanes.zN.constant = clippingStates.Z ? totalD/2 : 1000;
+        globalPlanes.dP.constant = clippingStates.D ? 0 : 1000;
+        return { totalW, totalH, totalD };
+      }
+
+      function effectiveColorForKey(key){
+        if (allColorMode) return allColorAppliedSet.has(key) ? allColorSelectedColor : 0x1e90ff;
+        return atomColorMap.has(key) ? atomColorMap.get(key) : 0x1e90ff;
+      }
+
+      function cutFaceColorFrom(hex){
+        return new THREE.Color(hex).lerp(new THREE.Color(0xffffff), 0.00);
+      }
+
+      function setAtomMeshesColor(group, hexColor){
+        const sph = group.userData?.sphereMesh;
+        const cut = group.userData?.cutMesh;
+        if (sph?.material?.color) sph.material.color.setHex(hexColor);
+        if (cut?.material?.color) cut.material.color.copy(cutFaceColorFrom(hexColor));
+        group.traverse(c => { if (c.material?.color) c.material.color.setHex(hexColor); });
+      }
+
+      function applyAllColors(){
+        for (const a0 of atoms){
+          setAtomMeshesColor(a0.group, effectiveColorForKey(a0.key));
+        }
+      }
+
+      function capStateForIndex(i){
+        if (i === 0 || i === 1) return clippingStates.X;
+        if (i === 2 || i === 3) return clippingStates.Y;
+        if (i === 4 || i === 5) return clippingStates.Z;
+        if (i === 6) return clippingStates.D;
+        return false;
+      }
+
+      function updateAtomCap(group){
+        const body = group.children.find(c => c.userData && c.userData.isBody);
+        if (!body || !body.material || !body.material.clippingPlanes) return;
+        const localPlanes = body.material.clippingPlanes;
+        const offset = group.position.clone().sub(group.userData.origin);
+        const caps = group.children.filter(c => c.userData && c.userData.isCap);
+        for (let i=0;i<localPlanes.length;i++){
+          const lp = localPlanes[i];
+          const gp = planeList[i];
+          lp.constant = gp.constant - offset.dot(gp.normal);
+          const cap = caps.find(c => c.userData.capIndex === i);
+          if (!cap) continue;
+          const enabled = capStateForIndex(i);
+          if (!enabled){ cap.visible = false; continue; }
+          const dist = lp.distanceToPoint(group.position);
+          if (Math.abs(dist) < R_DRAW){
+            cap.visible = true;
+            const r = Math.sqrt(Math.max(0, R_DRAW*R_DRAW - dist*dist));
+            cap.scale.set(r/R_DRAW, r/R_DRAW, 1);
+            cap.position.set(0,0,0).addScaledVector(lp.normal, -dist + 0.001);
+            cap.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1), lp.normal.clone().negate());
+          } else {
+            cap.visible = false;
+          }
+        }
+      }
+
+      // =================== YELLOW ZONE ===================
+// 描画は二系統（高精細 CSG / 軽量 Clipping）を意図的に分離。
+// - CSG：実ジオメトリを切断（正確だが重い）
+// - Clipping：見た目の切断（軽量・教育現場向け）
+// 教育用途・端末性能差を考慮し、統合しない。
+// ===================================================
+function buildAtomClipping(group, displayColor){
+        group.userData.isClippingAtom = true;
+        const localPlanes = planeList.map(p => p.clone());
+        const mat = new THREE.MeshStandardMaterial({
+          color: displayColor,
+          roughness: 0.3,
+          clippingPlanes: localPlanes,
+          side: THREE.FrontSide
+        });
+        const body = new THREE.Mesh(sphereGeomRender, mat);
+        body.userData.isBody = true;
+        group.add(body);
+        group.userData.sphereMesh = body;
+        for (let i=0;i<localPlanes.length;i++){
+          const capMat = new THREE.MeshStandardMaterial({
+            color: displayColor,
+            clippingPlanes: (i===6 ? localPlanes.slice(0,6) : localPlanes),
+            side: THREE.DoubleSide,
+            roughness: 0.3
+          });
+          const cap = new THREE.Mesh(circleGeomCap, capMat);
+          cap.userData.isCap = true;
+          cap.userData.capIndex = i;
+          cap.raycast = () => {};
+          group.add(cap);
+        }
+      }
+
+      function activePlanesForAtom(atomPos){
+        const active = [];
+        for (let idx=0; idx<planeList.length; idx++){
+          const pl = planeList[idx];
+          const d = pl.distanceToPoint(atomPos);
+          if (d < R_DRAW + 0.01) active.push({idx, pl});
+        }
+        return active;
+      }
+
+      function makeCutKey(activeList, atomPos){
+        const parts = [];
+        for (const it of activeList){
+          const n = it.pl.normal;
+          const cLocal = it.pl.constant + n.dot(atomPos);
+          parts.push(`${it.idx}:${Math.round(cLocal*100)/100}`);
+        }
+        return parts.sort().join('\n');
+      }
+
+      function halfSpaceBoxFromPlane(plane, BIG){
+        const n = plane.normal.clone().normalize();
+        const p0 = n.clone().multiplyScalar(-plane.constant);
+        const geom = new THREE.BoxGeometry(BIG, BIG, BIG);
+        const mesh = new THREE.Mesh(geom, new THREE.MeshBasicMaterial());
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0), n);
+        mesh.position.copy(p0).add(n.clone().multiplyScalar(BIG/2));
+        mesh.updateMatrix();
+        return mesh;
+      }
+
+      function splitByPlaneDistance(geometry, localPlanes, planeTol=0.02){
+        const g = geometry.toNonIndexed();
+        const pos = g.getAttribute('position');
+        const sphP=[], sphN=[], cutP=[], cutN=[];
+        const v0=new THREE.Vector3(), v1=new THREE.Vector3(), v2=new THREE.Vector3();
+        const centroid=new THREE.Vector3();
+        const fn=new THREE.Vector3();
+        for (let i=0;i<pos.count;i+=3){
+          v0.fromBufferAttribute(pos,i);
+          v1.fromBufferAttribute(pos,i+1);
+          v2.fromBufferAttribute(pos,i+2);
+          centroid.copy(v0).add(v1).add(v2).multiplyScalar(1/3);
+          let minAbs=Infinity;
+          for (const pl of localPlanes){
+            const d = pl.normal.dot(centroid) + pl.constant;
+            const ad = Math.abs(d);
+            if (ad < minAbs) minAbs = ad;
+          }
+          const isCut = minAbs < planeTol;
+          if (isCut){
+            fn.copy(v1).sub(v0).cross(v2.clone().sub(v0)).normalize();
+            cutP.push(v0.x,v0.y,v0.z, v1.x,v1.y,v1.z, v2.x,v2.y,v2.z);
+            cutN.push(fn.x,fn.y,fn.z, fn.x,fn.y,fn.z, fn.x,fn.y,fn.z);
+          } else {
+            const n0=v0.clone().normalize(), n1=v1.clone().normalize(), n2=v2.clone().normalize();
+            sphP.push(v0.x,v0.y,v0.z, v1.x,v1.y,v1.z, v2.x,v2.y,v2.z);
+            sphN.push(n0.x,n0.y,n0.z, n1.x,n1.y,n1.z, n2.x,n2.y,n2.z);
+          }
+        }
+        const makeGeom=(P,N)=>{
+          const gg = new THREE.BufferGeometry();
+          gg.setAttribute('position', new THREE.Float32BufferAttribute(P,3));
+          gg.setAttribute('normal', new THREE.Float32BufferAttribute(N,3));
+          return gg;
+        };
+        return { geomSphere: makeGeom(sphP,sphN), geomCut: makeGeom(cutP,cutN) };
+      }
+
+      function buildCutGeoms(atomPos, activeList, BIG){
+        const key = makeCutKey(activeList, atomPos);
+        const cached = cutGeomCache.get(key);
+        if (cached) return cached;
+        const localPlanes = activeList.map(it => {
+          const n = it.pl.normal.clone();
+          const c = it.pl.constant + n.dot(atomPos);
+          return new THREE.Plane(n, c);
+        });
+        const sphereLocal = new THREE.Mesh(sphereGeomCSG, new THREE.MeshBasicMaterial());
+        sphereLocal.updateMatrix();
+        let current = sphereLocal;
+        for (const lp of localPlanes){
+          const hs = halfSpaceBoxFromPlane(lp, BIG);
+          current = CSG.intersect(current, hs);
+          current.updateMatrix();
+        }
+        const out = splitByPlaneDistance(current.geometry, localPlanes, 0.02);
+        cutGeomCache.set(key, out);
+        return out;
+      }
+
+      function buildAtomCSG(group, displayColor, BIG){
+        group.userData.isClippingAtom = false;
+        const atomPos = group.position.clone();
+        const active = activePlanesForAtom(atomPos);
+        if (!CSG || active.length === 0){
+          const m = new THREE.MeshStandardMaterial({ color: displayColor, roughness: 0.3, metalness: 0.0 });
+          const sph = new THREE.Mesh(sphereGeomRender, m);
+          sph.userData.isBody = true;
+          group.add(sph);
+          group.userData.sphereMesh = sph;
+          group.userData.cutMesh = null;
+          return;
+        }
+        try {
+          const { geomSphere, geomCut } = buildCutGeoms(atomPos, active, BIG);
+          const bodyMat = new THREE.MeshStandardMaterial({ color: displayColor, roughness: 0.3, metalness: 0.0 });
+          const sphMesh = new THREE.Mesh(geomSphere, bodyMat);
+          sphMesh.userData.isBody = true;
+          const cutMat = new THREE.MeshStandardMaterial({
+            color: cutFaceColorFrom(displayColor),
+            roughness: 0.3,
+            metalness: 0.0,
+            side: THREE.DoubleSide
+          });
+          const cutMesh = new THREE.Mesh(geomCut, cutMat);
+          cutMesh.userData.isBody = true;
+          group.add(sphMesh);
+          group.add(cutMesh);
+          group.userData.sphereMesh = sphMesh;
+          group.userData.cutMesh = cutMesh;
+        } catch(e){
+          const m = new THREE.MeshStandardMaterial({ color: displayColor, roughness: 0.3, metalness: 0.0 });
+          const sph = new THREE.Mesh(sphereGeomRender, m);
+          sph.userData.isBody = true;
+          group.add(sph);
+          group.userData.sphereMesh = sph;
+          group.userData.cutMesh = null;
+        }
+      }
+
+      function createAtom(scene, pos, key, BIG){
+        const group = new THREE.Group();
+        group.position.copy(pos);
+        group.userData = { origin: pos.clone(), key, sphereMesh: null, cutMesh: null, isClippingAtom: false };
+        scene.add(group);
+        const displayColor = effectiveColorForKey(key);
+        const useCSG = (!lightMode) && !!CSG;
+        if (useCSG) buildAtomCSG(group, displayColor, BIG);
+        else { buildAtomClipping(group, displayColor); updateAtomCap(group); }
+        atoms.push({ group, key });
+      }
+
+      function buildLattice(scene){
+        disposeAtoms(scene);
+        const { totalW, totalH, totalD } = updateGlobalPlaneConstants();
+        const h = a / 2;
+        const seen = new Set();
+        const BIG = Math.max(a * Math.max(gridCount.x, gridCount.y, gridCount.z) * 8, 50);
+
+        for (let ix=0; ix<gridCount.x; ix++){
+          for (let iy=0; iy<gridCount.y; iy++){
+            for (let iz=0; iz<gridCount.z; iz++){
+              const bx = -ix * a - h;
+              const by = -iy * a - h;
+              const bz = -iz * a - h;
+              const localCoords = isBCC
+                ? [[ h, h, h],[ h, h,-h],[ h,-h, h],[ h,-h,-h],[-h, h, h],[-h, h,-h],[-h,-h, h],[-h,-h,-h],[0,0,0]]
+                : [[ h, h, h],[ h, h,-h],[ h,-h, h],[ h,-h,-h],[-h, h, h],[-h, h,-h],[-h,-h, h],[-h,-h,-h],[h,0,0],[-h,0,0],[0,h,0],[0,-h,0],[0,0,h],[0,0,-h]];
+              for (const p of localCoords){
+                const rx = Math.round((bx + p[0]) / h);
+                const ry = Math.round((by + p[1]) / h);
+                const rz = Math.round((bz + p[2]) / h);
+                const key = `${rx}_${ry}_${rz}`;
+                if (seen.has(key)) continue;
+                seen.add(key);
+                const worldPos = new THREE.Vector3(
+                  (bx + p[0]) + totalW/2,
+                  (by + p[1]) + totalH/2,
+                  (bz + p[2]) + totalD/2
+                );
+                createAtom(scene, worldPos, key, BIG);
+              }
+            }
+          }
+        }
+        applyAllColors();
+      }
+
+      function adjustCamera(app){
+        const maxDim = Math.max(gridCount.x, gridCount.y, gridCount.z) * a;
+        const idealDist = maxDim * 2.2 + 8;
+        const dir = new THREE.Vector3();
+        app.camera.getWorldDirection(dir).negate();
+        app.camera.position.copy(dir.multiplyScalar(idealDist));
+        app.controls.target.set(0,0,0);
+        app.controls.update();
+      }
+
+      function syncUI(){
+        document.getElementById('val-x').innerText = gridCount.x;
+        document.getElementById('val-y').innerText = gridCount.y;
+        document.getElementById('val-z').innerText = gridCount.z;
+
+        ['X','Y','Z'].forEach(axis => {
+          const btn = document.getElementById('btn'+axis);
+          btn.innerText = `${axis}: ${clippingStates[axis] ? 'ON' : 'OFF'}`;
+          btn.className = clippingStates[axis] ? 'active' : '';
+        });
+        const bd = document.getElementById('btnD');
+        bd.innerText = `対角線: ${clippingStates.D ? 'ON' : 'OFF'}`;
+        bd.className = clippingStates.D ? 'active' : '';
+
+        const lb = document.getElementById('lightBtn');
+        lb.innerText = '軽量モード: ' + (lightMode ? 'ON' : 'OFF');
+        lb.classList.toggle('active', lightMode);
+
+        const ac = document.getElementById('allColorBtn');
+        ac.innerText = '全原子を選択色に: ' + (allColorMode ? 'ON' : 'OFF');
+        ac.classList.toggle('active', allColorMode);
+        const lcb = document.getElementById('layerColorBtn'); if (lcb) { lcb.style.display = 'none'; lcb.classList.remove('active'); }
+
+        // palette highlight
+        document.querySelectorAll('.color-p').forEach(p => p.classList.remove('active'));
+        const match = Array.from(document.querySelectorAll('#palette .color-p')).find(el => parseInt(el.dataset.col) === selectedColor);
+        (match || document.getElementById('p-blue'))?.classList.add('active');
+
+        // mode buttons
+        document.getElementById('modeBCC').classList.toggle('active', STORAGE_MODE_KEY === 'BCC');
+        document.getElementById('modeFCC').classList.toggle('active', STORAGE_MODE_KEY === 'FCC');
+        const mh=document.getElementById('modeHCP'); if(mh) mh.classList.toggle('active', false);
+      }
+
+      function setupInteractions(app){
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        let dragged = null;
+        let dragPlane = new THREE.Plane();
+        let dragOffset = new THREE.Vector3();
+        let mouseDownPos = new THREE.Vector2();
+
+        const onDown = (e) => {
+          if (e.target.closest && e.target.closest('#ui')) return;
+          const x = e.touches ? e.touches[0].clientX : e.clientX;
+          const y = e.touches ? e.touches[0].clientY : e.clientY;
+          mouse.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+          mouseDownPos.copy(mouse);
+          raycaster.setFromCamera(mouse, app.camera);
+          const intersects = raycaster.intersectObjects(atoms.map(a0 => a0.group), true);
+          if (intersects.length > 0){
+            let obj = intersects[0].object;
+            while (obj.parent && obj.parent !== app.scene) obj = obj.parent;
+            dragged = atoms.find(a0 => a0.group === obj);
+            app.controls.enabled = false;
+            dragPlane.setFromNormalAndCoplanarPoint(app.camera.getWorldDirection(new THREE.Vector3()).negate(), obj.position);
+            const inter = new THREE.Vector3();
+            if (raycaster.ray.intersectPlane(dragPlane, inter)) dragOffset.copy(inter).sub(obj.position);
+          }
+        };
+
+        const onMove = (e) => {
+          if (!dragged) return;
+          const x = e.touches ? e.touches[0].clientX : e.clientX;
+          const y = e.touches ? e.touches[0].clientY : e.clientY;
+          mouse.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+          raycaster.setFromCamera(mouse, app.camera);
+          const inter = new THREE.Vector3();
+          if (raycaster.ray.intersectPlane(dragPlane, inter)){
+            dragged.group.position.copy(inter.sub(dragOffset));
+            if (dragged.group.userData?.isClippingAtom) updateAtomCap(dragged.group);
+          }
+        };
+
+        const onUp = () => {
+          if (!dragged) return;
+          // click => paint
+          if (mouse.distanceTo(mouseDownPos) < 0.02){
+            const key = dragged.group.userData.key;
+            lastPaintAction = {
+              key,
+              hadPrev: atomColorMap.has(key),
+              prevColor: atomColorMap.has(key) ? atomColorMap.get(key) : 0x1e90ff
+            };
+            atomColorMap.set(key, selectedColor);
+            const col = effectiveColorForKey(key);
+            setAtomMeshesColor(dragged.group, col);
+          }
+          // snap back
+          if (dragged.group.position.distanceTo(dragged.group.userData.origin) < SNAP_THRESHOLD){
+            dragged.group.position.copy(dragged.group.userData.origin);
+            if (dragged.group.userData?.isClippingAtom) updateAtomCap(dragged.group);
+          }
+          dragged = null;
+          app.controls.enabled = true;
+        };
+
+        app.renderer.domElement.addEventListener('pointerdown', onDown);
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        return () => {
+          app.renderer.domElement.removeEventListener('pointerdown', onDown);
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+        };
+      }
+
+      // =================== YELLOW ZONE ===================
+// 状態保存 / 復元の「契約」。
+// - collectState と applyState は対称性を保つ。
+// - 冗長に見えても、保存形式の安定性を最優先。
+// - 教育現場で「保存した状態が壊れる」事故を防ぐため。
+// ===================================================
+function collectState(app){
+        const positions = {};
+        atoms.forEach(a0 => { positions[a0.key] = [a0.group.position.x, a0.group.position.y, a0.group.position.z]; });
+        return {
+          version: 1,
+          mode: STORAGE_MODE_KEY,
+          gridCount: JSON.parse(JSON.stringify(gridCount)),
+          clippingStates: JSON.parse(JSON.stringify(clippingStates)),
+          selectedColor,
+          atomColorEntries: Array.from(atomColorMap.entries()),
+          positions,
+          camera: { pos: [app.camera.position.x, app.camera.position.y, app.camera.position.z], target: [app.controls.target.x, app.controls.target.y, app.controls.target.z] },
+          allColorMode,
+          allColorSelectedColor,
+          allColorApplied: Array.from(allColorAppliedSet.values()),
+          allColorSnapshotEntries: allColorSnapshot ? Array.from(allColorSnapshot.entries()) : null,
+          lightMode
+        };
+      }
+
+      function applyState(app, state){
+        gridCount = Object.assign({}, gridCount, state.gridCount || {});
+        clippingStates = Object.assign({}, clippingStates, state.clippingStates || {});
+        selectedColor = (state.selectedColor ?? selectedColor);
+
+        atomColorMap.clear();
+        if (Array.isArray(state.atomColorEntries)){
+          for (const [k,v] of state.atomColorEntries) atomColorMap.set(k,v);
+        }
+
+        allColorMode = !!state.allColorMode;
+        allColorSelectedColor = (state.allColorSelectedColor ?? allColorSelectedColor);
+        allColorAppliedSet = new Set(Array.isArray(state.allColorApplied) ? state.allColorApplied : []);
+        allColorSnapshot = null;
+        if (Array.isArray(state.allColorSnapshotEntries)) allColorSnapshot = new Map(state.allColorSnapshotEntries);
+
+        lightMode = !!state.lightMode;
+
+        // render perf tweak (単体同等)
+        app.renderer.setPixelRatio(Math.min(window.devicePixelRatio, lightMode ? 1.2 : window.devicePixelRatio));
+
+        cutGeomCache.clear();
+        buildLattice(app.scene);
+
+        // restore positions
+        if (state.positions){
+          atoms.forEach(a0 => {
+            const p = state.positions[a0.key];
+            if (p){
+              a0.group.position.set(p[0],p[1],p[2]);
+              if (a0.group.userData?.isClippingAtom) updateAtomCap(a0.group);
+            }
+          });
+        }
+
+        // restore camera
+        if (state.camera && state.camera.pos && state.camera.target){
+          app.camera.position.set(state.camera.pos[0], state.camera.pos[1], state.camera.pos[2]);
+          app.controls.target.set(state.camera.target[0], state.camera.target[1], state.camera.target[2]);
+          app.controls.update();
+        }
+
+        applyAllColors();
+      }
+
+      function resetAll(app){
+        atomColorMap.clear();
+        allColorMode = false;
+        allColorAppliedSet.clear();
+        allColorSnapshot = null;
+        lastPaintAction = null;
+        gridCount = { x: 1, y: 1, z: 1 };
+        clippingStates = { X: false, Y: false, Z: false, D: false };
+        lightMode = false;
+        selectedColor = 0x1e90ff;
+        // UI + controls (単体と同順)
+        setUIMinimized(false);
+        app.controls.reset();
+        app.camera.position.set(15, 12, 20);
+        app.controls.target.set(0,0,0);
+        app.renderer.setPixelRatio(window.devicePixelRatio);
+        cutGeomCache.clear();
+        buildLattice(app.scene);
+        adjustCamera(app);
+      }
+
+      function enter(app){
+        // README
+        readmeBody.innerHTML = isBCC ? README_BCC : README_FCC;
+        // light button pixel ratio sync
+        app.renderer.setPixelRatio(Math.min(window.devicePixelRatio, lightMode ? 1.2 : window.devicePixelRatio));
+
+        // events
+        if (cleanupEvents) cleanupEvents();
+        cleanupEvents = setupInteractions(app);
+
+        // first build
+        cutGeomCache.clear();
+        buildLattice(app.scene);
+        adjustCamera(app);
+        syncUI();
+      }
+
+      function exit(app){
+        if (cleanupEvents){ cleanupEvents(); cleanupEvents = null; }
+        disposeAtoms(app.scene);
+        cutGeomCache.clear();
+      }
+
+      // ===== Mode public API =====
+      return {
+        key: STORAGE_MODE_KEY,
+        enter,
+        exit,
+        rebuild(app){ cutGeomCache.clear(); buildLattice(app.scene); },
+        adjustCamera,
+        syncUI,
+
+        // operations (must be called via applyAppState)
+        changeGrid(axis, delta){
+          gridCount[axis] = Math.max(1, gridCount[axis] + delta);
+          cutGeomCache.clear();
+        },
+        toggleClip(axis){
+          clippingStates[axis] = !clippingStates[axis];
+          cutGeomCache.clear();
+        },
+        toggleLightMode(app){
+          lightMode = !lightMode;
+          app.renderer.setPixelRatio(Math.min(window.devicePixelRatio, lightMode ? 1.2 : window.devicePixelRatio));
+          cutGeomCache.clear();
+        },
+        toggleAllColorMode(){
+          allColorMode = !allColorMode;
+          if (allColorMode){
+            allColorSelectedColor = selectedColor;
+            allColorSnapshot = new Map(atomColorMap);
+            allColorAppliedSet = new Set(atoms.map(a0 => a0.key));
+            atoms.forEach(a0 => setAtomMeshesColor(a0.group, allColorSelectedColor));
+          } else {
+            atomColorMap.clear();
+            if (allColorSnapshot) for (const [k,v] of allColorSnapshot.entries()) atomColorMap.set(k,v);
+            allColorSnapshot = null;
+            allColorAppliedSet.clear();
+            // rebuild will reapply colors
+            cutGeomCache.clear();
+          }
+        },
+        undoPaint(){
+          if (!lastPaintAction) return;
+          const { key, hadPrev, prevColor } = lastPaintAction;
+          if (hadPrev) atomColorMap.set(key, prevColor);
+          else atomColorMap.delete(key);
+          const col = effectiveColorForKey(key);
+          const at = atoms.find(a0 => a0.key === key);
+          if (at) setAtomMeshesColor(at.group, col);
+          lastPaintAction = null;
+        },
+        setSelectedColor(hex){ selectedColor = hex; },
+
+        saveState(app, slot){
+          const st = collectState(app);
+          try { localStorage.setItem(storageKey(STORAGE_MODE_KEY, slot), JSON.stringify(st)); } catch(e) { console.warn(e); }
+        },
+        loadState(app, slot){
+          let st = null;
+          try {
+            const s = localStorage.getItem(storageKey(STORAGE_MODE_KEY, slot));
+            if (s) st = JSON.parse(s);
+          } catch(e) { console.warn(e); }
+          if (!st) return false;
+          applyState(app, st);
+          return true;
+        },
+        resetAll(app){ resetAll(app); }
+      };
+    }
+
+    
+
+    // ===== Mode factory: HCP (ABAB) =====
+    function createHcpMode(){
+      const STORAGE_MODE_KEY = 'HCP';
+
+      // constants (単体版と同値)
+      const R = 1.0, a = 2.0, layerH = Math.sqrt(2/3) * a, sqrt3 = Math.sqrt(3);
+      // [BLUE] 操作感を優先した経験的パラメータ。
+// 数式の厳密さより、教育現場での体感操作性を重視。
+const SNAP_THRESHOLD = R * 1.2;
+
+      // state (モード内)
+      let atomGroups = [];
+      let selectedColor = 0x1e90ff;
+      let config = { range: 1, y: 1, B: 3, C: 3, cutUD: false, cutSide: false, cutDiag: false, layerColorMode: false };
+      const atomColorMap = new Map();
+
+      let allColorMode = false;
+      let allColorSelectedColor = 0x1e90ff;
+      let allColorAppliedSet = new Set();
+      let allColorSnapshot = null;
+
+      let lastPaintAction = null; // { atomId, hadPrev, prevColor }
+      let lightMode = false;
+
+      const sphereGeomRender = new THREE.SphereGeometry(R, 32, 24);
+      const sphereGeomCSG   = new THREE.SphereGeometry(R, 18, 12);
+      const sphereGeomLight = new THREE.SphereGeometry(R, 18, 12);
+      const circleGeomLight = new THREE.CircleGeometry(R, 24);
+
+      let globalCutPlanes = [];
+      const cutGeomCache = new Map();
+
+      let cleanupEvents = null;
+
+      function cutFaceColorFrom(hex){ return new THREE.Color(hex).lerp(new THREE.Color(0xffffff), 0.00); }
+
+      function getDisplayColor(layer, atomId){
+        // allColorMode は常に最優先
+        if (allColorMode){
+          return allColorAppliedSet.has(atomId) ? allColorSelectedColor : 0x1e90ff;
+        }
+        // 層別色分け ON のときは、塗った色より層色を優先（OFFに戻したとき atomColorMap で復元）
+        if (config.layerColorMode){
+          if (layer.startsWith('A')) return 0x1e90ff;
+          if (layer.startsWith('B')) return 0xff4757;
+          if (layer.startsWith('C')) return 0xffda79;
+          return 0x1e90ff;
+        }
+        // OFF のときは、ユーザーが明示的に塗った色（atomColorMap）を最優先
+        if (atomColorMap.has(atomId)) return atomColorMap.get(atomId);
+        return 0x1e90ff;
+      }
+      
+      function setAtomMeshesColor(group, hexColor){
+        const sph = group.userData && group.userData.sphereMesh;
+        const cut = group.userData && group.userData.cutMesh;
+        if (sph && sph.material) sph.material.color.setHex(hexColor);
+        if (cut && cut.material) cut.material.color.copy(cutFaceColorFrom(hexColor));
+        group.traverse(c => { if (c.material && c.material.color) c.material.color.setHex(hexColor); });
+      }
+
+      // =================== YELLOW ZONE ===================
+// 近接充填構造（HCP / ABCA）の切断面定義。
+// - 上下面 / 側面（六角柱）/ 対角切断は教材上の意味そのもの。
+// - 一般化より「意図が読めること」を優先。
+// ===================================================
+function buildGlobalCutPlanes(){
+        globalCutPlanes = [];
+        const totalHeight = (config.y * 2) * layerH;
+        const distSide = a * config.range * (sqrt3 / 2);
+        if (config.cutUD){
+          globalCutPlanes.push(new THREE.Plane(new THREE.Vector3(0, -1, 0), totalHeight));
+          globalCutPlanes.push(new THREE.Plane(new THREE.Vector3(0,  1, 0), 0));
+        }
+        if (config.cutSide){
+          for (let i=0;i<6;i++){
+            const ang = (i * 60 + 30) * Math.PI / 180;
+            globalCutPlanes.push(new THREE.Plane(new THREE.Vector3(-Math.cos(ang), 0, -Math.sin(ang)), distSide));
+          }
+        }
+      
+ if (config.cutDiag){
+ // 目標：A層の平面内で「対角」に並ぶ原子中心（q=-r,s=+r と q=+r,s=-r）を通る切断面
+ // ※ drawLayerA と同じ座標系（x=a*(q+s/2), z=a*(sqrt3/2*s)）で2点を決め、平面を定義
+ const r = config.range;
+ const p1 = new THREE.Vector3(a * (-r + (r/2)), 0, a * (sqrt3/2 * r));      // q=-r, s=+r
+ const p2 = new THREE.Vector3(a * ( r + (-r/2)), 0, a * (sqrt3/2 * (-r)));  // q=+r, s=-r
+ const v = p2.clone().sub(p1).normalize();
+ const up = new THREE.Vector3(0,1,0);
+ // 平面は「対角線(p1→p2)」と「y軸」に平行 → 法線は v と y の両方に直交
+ const nRaw = new THREE.Vector3().crossVectors(v, up).normalize();
+ // 既存(13版)と同じ側が残るよう、基準ベクトル(-1,0,-1)側に向けて符号を固定（カメラ非依存）
+ // [BLUE] 切断面の向きをカメラ非依存で固定。
+// 毎回同じ側が残るようにし、授業説明との再現性を確保。
+const ref = new THREE.Vector3(-1,0,-1).normalize();
+ const n = (nRaw.dot(ref) >= 0) ? nRaw : nRaw.clone().negate();
+ const c = -n.dot(p1); // n·p + c = 0
+ globalCutPlanes.push(new THREE.Plane(n, c));
+}
+}
+
+      function updateAtomCap(group){
+        const bodyMesh = group.children.find(c => c.userData && c.userData.isBody);
+        if (!bodyMesh || !bodyMesh.material || !bodyMesh.material.clippingPlanes) return;
+        const localPlanes = bodyMesh.material.clippingPlanes;
+        const offset = group.position.clone().sub(group.userData.originalPos);
+        const caps = group.children.filter(c => c.userData && c.userData.isCap);
+        localPlanes.forEach((lp, i) => {
+          const gp = globalCutPlanes[i];
+          if (!gp) return;
+          lp.constant = gp.constant - offset.dot(gp.normal);
+          const cap = caps[i];
+          if (!cap) return;
+          const dist = lp.distanceToPoint(group.position);
+          if (Math.abs(dist) < R){
+            cap.visible = true;
+            const r = Math.sqrt(Math.max(0, R*R - dist*dist));
+            cap.scale.set(r, r, 1);
+            cap.position.set(0,0,0).addScaledVector(lp.normal, -dist + 0.001);
+            cap.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1), lp.normal.clone().negate());
+          } else {
+            cap.visible = false;
+          }
+        });
+      }
+
+      function activePlanesForAtom(atomPos){
+        const active = [];
+        for (let idx=0; idx<globalCutPlanes.length; idx++){
+          const pl = globalCutPlanes[idx];
+          const d = pl.distanceToPoint(atomPos);
+          if (d < R + 0.01) active.push({ idx, pl });
+        }
+        return active;
+      }
+
+      function makeCutKey(activeList, atomPos){
+        const parts = [];
+        for (const it of activeList){
+          const n = it.pl.normal;
+          const cLocal = it.pl.constant + n.dot(atomPos);
+          parts.push(`${it.idx}:${Math.round(cLocal*100)/100}`);
+        }
+        return parts.sort().join('\n');
+      }
+
+      function halfSpaceBoxFromPlane(plane, BIG){
+        const n = plane.normal.clone().normalize();
+        const p0 = n.clone().multiplyScalar(-plane.constant);
+        const geom = new THREE.BoxGeometry(BIG, BIG, BIG);
+        const mesh = new THREE.Mesh(geom, new THREE.MeshBasicMaterial());
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0), n);
+        mesh.position.copy(p0).add(n.clone().multiplyScalar(BIG/2));
+        mesh.updateMatrix();
+        return mesh;
+      }
+
+      function splitByPlaneDistance(geometry, localPlanes, planeTol=0.02){
+        const g = geometry.toNonIndexed();
+        const pos = g.getAttribute('position');
+        const sphP=[], sphN=[], cutP=[], cutN=[];
+        const v0=new THREE.Vector3(), v1=new THREE.Vector3(), v2=new THREE.Vector3();
+        const centroid=new THREE.Vector3();
+        const fn=new THREE.Vector3();
+        for (let i=0;i<pos.count;i+=3){
+          v0.fromBufferAttribute(pos,i);
+          v1.fromBufferAttribute(pos,i+1);
+          v2.fromBufferAttribute(pos,i+2);
+          centroid.copy(v0).add(v1).add(v2).multiplyScalar(1/3);
+          let minAbs=Infinity;
+          for (const pl of localPlanes){
+            const d = pl.normal.dot(centroid) + pl.constant;
+            const ad = Math.abs(d);
+            if (ad < minAbs) minAbs = ad;
+          }
+          const isCut = minAbs < planeTol;
+          if (isCut){
+            fn.copy(v1).sub(v0).cross(v2.clone().sub(v0)).normalize();
+            cutP.push(v0.x,v0.y,v0.z, v1.x,v1.y,v1.z, v2.x,v2.y,v2.z);
+            cutN.push(fn.x,fn.y,fn.z, fn.x,fn.y,fn.z, fn.x,fn.y,fn.z);
+          } else {
+            const n0=v0.clone().normalize(), n1=v1.clone().normalize(), n2=v2.clone().normalize();
+            sphP.push(v0.x,v0.y,v0.z, v1.x,v1.y,v1.z, v2.x,v2.y,v2.z);
+            sphN.push(n0.x,n0.y,n0.z, n1.x,n1.y,n1.z, n2.x,n2.y,n2.z);
+          }
+        }
+        const makeGeom=(P,N)=>{
+          const gg = new THREE.BufferGeometry();
+          gg.setAttribute('position', new THREE.Float32BufferAttribute(P,3));
+          gg.setAttribute('normal', new THREE.Float32BufferAttribute(N,3));
+          return gg;
+        };
+        return { geomSphere: makeGeom(sphP,sphN), geomCut: makeGeom(cutP,cutN) };
+      }
+
+      function buildCutGeoms(atomPos, activeList){
+        const key = makeCutKey(activeList, atomPos);
+        const cached = cutGeomCache.get(key);
+        if (cached) return cached;
+        const localPlanes = activeList.map(it => {
+          const n = it.pl.normal.clone();
+          const c = it.pl.constant + n.dot(atomPos);
+          return new THREE.Plane(n, c);
+        });
+        const sphereLocal = new THREE.Mesh(sphereGeomCSG, new THREE.MeshBasicMaterial());
+        sphereLocal.updateMatrix();
+        const BIG = Math.max(a * config.range * 8, (config.y * 2) * layerH + 20, 50);
+        let current = sphereLocal;
+        for (const lp of localPlanes){
+          const hs = halfSpaceBoxFromPlane(lp, BIG);
+          current = CSG.intersect(current, hs);
+          current.updateMatrix();
+        }
+        const out = splitByPlaneDistance(current.geometry, localPlanes, 0.02);
+        cutGeomCache.set(key, out);
+        return out;
+      }
+
+      function addAtom(x, y, z, layer, id, app){
+        const group = new THREE.Group();
+        group.position.set(x, y, z);
+        const atomId = `${layer}_${id}`;
+        group.userData = { originalPos: new THREE.Vector3(x,y,z), layer, atomId, sphereMesh: null, cutMesh: null, isClippingAtom: false };
+        const baseColor = getDisplayColor(layer, atomId);
+
+        // light mode: clipping + cap
+        // =================== YELLOW ZONE ===================
+// 描画は二系統（高精細 CSG / 軽量 Clipping）を意図的に分離。
+// - CSG：実ジオメトリを切断（正確だが重い）
+// - Clipping：見た目の切断（軽量・教育現場向け）
+// 教育用途・端末性能差を考慮し、統合しない。
+// ===================================================
+if (lightMode && globalCutPlanes.length > 0){
+          const localPlanes = globalCutPlanes.map(p => p.clone());
+          const bodyMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness:0.3, metalness:0.0, clippingPlanes: localPlanes });
+          const body = new THREE.Mesh(sphereGeomLight, bodyMat);
+          body.userData.isBody = true;
+          group.add(body);
+          group.userData.sphereMesh = body;
+          localPlanes.forEach(() => {
+            const cap = new THREE.Mesh(circleGeomLight, new THREE.MeshStandardMaterial({ color: baseColor, clippingPlanes: localPlanes, side: THREE.DoubleSide, roughness:0.3, metalness:0.0 }));
+            cap.userData.isCap = true;
+            cap.raycast = () => {};
+            group.add(cap);
+          });
+          group.userData.isClippingAtom = true;
+          app.scene.add(group);
+          atomGroups.push(group);
+          updateAtomCap(group);
+          return;
+        }
+
+        // normal mode: sphere + optional CSG cut
+        const sphereMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness:0.3, metalness:0.0 });
+        const sphere = new THREE.Mesh(sphereGeomRender, sphereMat);
+        sphere.userData.isBody = true;
+        group.add(sphere);
+        group.userData.sphereMesh = sphere;
+
+        if (CSG && globalCutPlanes.length > 0){
+          const atomPos = new THREE.Vector3(x,y,z);
+          const active = activePlanesForAtom(atomPos);
+          if (active.length > 0){
+            try{
+              group.remove(sphere);
+              const { geomSphere, geomCut } = buildCutGeoms(atomPos, active);
+              const sphMesh = new THREE.Mesh(geomSphere, sphereMat);
+              sphMesh.userData.isBody = true;
+              const cutMat = new THREE.MeshStandardMaterial({ color: cutFaceColorFrom(baseColor), roughness:0.3, metalness:0.0, side: THREE.DoubleSide });
+              const cutMesh = new THREE.Mesh(geomCut, cutMat);
+              cutMesh.userData.isBody = true;
+              group.add(sphMesh);
+              group.add(cutMesh);
+              group.userData.sphereMesh = sphMesh;
+              group.userData.cutMesh = cutMesh;
+            } catch(e){
+              // fallback keep sphere
+            }
+          }
+        }
+
+        app.scene.add(group);
+        atomGroups.push(group);
+      }
+
+      function drawLayerA(y, type, app){
+        const r = config.range;
+        for (let q=-r; q<=r; q++){
+          for (let s=-r; s<=r; s++){
+            if (Math.abs(-q - s) <= r){
+              addAtom(a * (q + s/2), y, a * (sqrt3/2 * s), type, `q${q}s${s}`, app);
+            }
+          }
+        }
+      }
+
+      function drawLayerB(y, layerIdx, app){
+        // 平面=1なら中間層モード
+        if (config.range === 1){
+          const r1 = a / sqrt3, r2 = a * sqrt3 / 3 * 2;
+          const ids3 = ["q0s0", "q-1s0", "q0s-1"];
+          const ids6 = ["q0s1", "q1s-1", "q-1s1"];
+          for (let i=0;i<3;i++){
+            addAtom(r1 * Math.cos((i * 2 * Math.PI / 3) + Math.PI/2), y, r1 * Math.sin((i * 2 * Math.PI / 3) + Math.PI/2), `B_${layerIdx}`, ids3[i], app);
+          }
+          if (config.B === 6){
+            for (let i=0;i<3;i++){
+              addAtom(r2 * Math.cos((i * 2 * Math.PI / 3) - Math.PI/2), y, r2 * Math.sin((i * 2 * Math.PI / 3) - Math.PI/2), `B_${layerIdx}`, ids6[i], app);
+            }
+          }
+          return;
+        }
+        // 通常モード（単体版同等）
+        const r = config.range;
+        const limitSide = a * r * (sqrt3 / 2);
+        for (let q = -r - 1; q <= r + 1; q++){
+          for (let s = -r - 1; s <= r + 1; s++){
+            const bx = a * (q + s / 2 + 1/2);
+            const bz = a * (sqrt3 / 2 * s + sqrt3 / 6);
+            let inside = true;
+            for (let i=0;i<6;i++){
+              const ang = (i * 60 + 30) * Math.PI / 180;
+              const nx = Math.cos(ang), nz = Math.sin(ang);
+              if (bx * nx + bz * nz > limitSide + 0.01){ inside = false; break; }
+            }
+            if (inside) addAtom(bx, y, bz, `B_${layerIdx}`, `q${q}s${s}`, app);
+          }
+        }
+      }
+
+      function createModel(app){
+        for (const g of atomGroups) app.scene.remove(g);
+        atomGroups = [];
+        buildGlobalCutPlanes();
+        const totalLayers = config.y * 2;
+        for (let i=0; i<=totalLayers; i++){
+          const yy = i * layerH;
+          const lIdx = i % 2;
+          if (lIdx === 0) drawLayerA(yy, `A_${i}`, app);
+          else drawLayerB(yy, i, app);
+        }
+        applyAllColors();
+      }
+
+      function applyAllColors(){
+        for (const g of atomGroups){
+          const col = getDisplayColor(g.userData.layer, g.userData.atomId);
+          setAtomMeshesColor(g, col);
+        }
+      }
+
+      function adjustCamera(app){
+        const totalHeight = (config.y * 2) * layerH;
+        const maxDim = Math.max(a * config.range * 1.5, totalHeight / 2);
+        const idealDist = maxDim * 3.5 + 8;
+        const dir = new THREE.Vector3();
+        app.camera.getWorldDirection(dir).negate();
+        const center = new THREE.Vector3(0, totalHeight / 2, 0);
+        app.camera.position.copy(center).add(dir.multiplyScalar(idealDist));
+        app.controls.target.copy(center);
+        app.controls.update();
+      }
+
+      function setupEvents(app){
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        let draggedAtom = null;
+        let dragPlane = new THREE.Plane();
+        let dragOffset = new THREE.Vector3();
+        let mouseDownPos = new THREE.Vector2();
+
+        const onDown = (e) => {
+          const cx = e.touches ? e.touches[0].clientX : e.clientX;
+          const cy = e.touches ? e.touches[0].clientY : e.clientY;
+          if (e.target.closest && e.target.closest('#ui')) return;
+          mouse.x = (cx / window.innerWidth) * 2 - 1;
+          mouse.y = -(cy / window.innerHeight) * 2 + 1;
+          mouseDownPos.copy(mouse);
+          raycaster.setFromCamera(mouse, app.camera);
+          const intersects = raycaster.intersectObjects(atomGroups, true);
+          if (intersects.length > 0){
+            let t = intersects[0].object;
+            while (t && t.parent !== app.scene) t = t.parent;
+            draggedAtom = t;
+            app.controls.enabled = false;
+            dragPlane.setFromNormalAndCoplanarPoint(app.camera.getWorldDirection(new THREE.Vector3()).negate(), draggedAtom.position);
+            const inter = new THREE.Vector3();
+            if (raycaster.ray.intersectPlane(dragPlane, inter)) dragOffset.copy(inter).sub(draggedAtom.position);
+          }
+        };
+
+        const onMove = (e) => {
+          if (!draggedAtom) return;
+          const cx = e.touches ? e.touches[0].clientX : e.clientX;
+          const cy = e.touches ? e.touches[0].clientY : e.clientY;
+          mouse.x = (cx / window.innerWidth) * 2 - 1;
+          mouse.y = -(cy / window.innerHeight) * 2 + 1;
+          raycaster.setFromCamera(mouse, app.camera);
+          const inter = new THREE.Vector3();
+          if (raycaster.ray.intersectPlane(dragPlane, inter)){
+            draggedAtom.position.copy(inter.sub(dragOffset));
+            if (draggedAtom.userData && draggedAtom.userData.isClippingAtom) updateAtomCap(draggedAtom);
+          }
+        };
+
+        const onUp = () => {
+          if (!draggedAtom) return;
+          if (mouse.distanceTo(mouseDownPos) < 0.02){
+            const id = draggedAtom.userData.atomId;
+            lastPaintAction = { atomId: id, hadPrev: atomColorMap.has(id), prevColor: atomColorMap.has(id) ? atomColorMap.get(id) : 0x1e90ff };
+            atomColorMap.set(id, selectedColor);
+            const col = getDisplayColor(draggedAtom.userData.layer, id);
+            setAtomMeshesColor(draggedAtom, col);
+          }
+          if (draggedAtom.position.distanceTo(draggedAtom.userData.originalPos) < SNAP_THRESHOLD){
+            draggedAtom.position.copy(draggedAtom.userData.originalPos);
+            if (draggedAtom.userData && draggedAtom.userData.isClippingAtom) updateAtomCap(draggedAtom);
+          }
+          draggedAtom = null;
+          app.controls.enabled = true;
+        };
+
+        app.renderer.domElement.addEventListener('pointerdown', onDown);
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        return () => {
+          app.renderer.domElement.removeEventListener('pointerdown', onDown);
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+        };
+      }
+
+      function syncUI(){
+        document.getElementById('val-hcp-y').innerText = String(config.y);
+        document.getElementById('val-hcp-range').innerText = String(config.range);
+
+        document.getElementById('b3').classList.toggle('active', config.B === 3);
+        document.getElementById('b6').classList.toggle('active', config.B === 6);
+
+        const cud = document.getElementById('cutUD');
+        const cside = document.getElementById('cutSide');
+ const cdiag = document.getElementById('cutDiag');
+        cud.innerText = '上下面: ' + (config.cutUD ? 'ON' : 'OFF');
+        cud.classList.toggle('active', !!config.cutUD);
+        cside.innerText = '側面(六角柱): ' + (config.cutSide ? 'ON' : 'OFF');
+        cside.classList.toggle('active', !!config.cutSide);
+ if (cdiag){ cdiag.innerText = '対角線: ' + (config.cutDiag ? 'ON' : 'OFF'); cdiag.classList.toggle('active', !!config.cutDiag); }
+
+        const lc = document.getElementById('layerColorBtn');
+        lc.innerText = '層別色分け: ' + (config.layerColorMode ? 'ON' : 'OFF');
+        lc.classList.toggle('active', !!config.layerColorMode);
+
+        const lb = document.getElementById('lightBtn');
+        lb.innerText = '軽量モード: ' + (lightMode ? 'ON' : 'OFF');
+        lb.classList.toggle('active', lightMode);
+
+        const ac = document.getElementById('allColorBtn');
+        ac.innerText = '全原子を選択色に: ' + (allColorMode ? 'ON' : 'OFF');
+        ac.classList.toggle('active', allColorMode);
+
+        document.querySelectorAll('.color-p').forEach(p => p.classList.remove('active'));
+        const match = Array.from(document.querySelectorAll('#palette .color-p')).find(el => parseInt(el.dataset.col) === selectedColor);
+        (match || document.getElementById('p-blue'))?.classList.add('active');
+
+        document.getElementById('modeBCC').classList.remove('active');
+        document.getElementById('modeFCC').classList.remove('active');
+        document.getElementById('modeHCP').classList.add('active');
+      }
+
+      // =================== YELLOW ZONE ===================
+// 状態保存 / 復元の「契約」。
+// - collectState と applyState は対称性を保つ。
+// - 冗長に見えても、保存形式の安定性を最優先。
+// - 教育現場で「保存した状態が壊れる」事故を防ぐため。
+// ===================================================
+function collectState(app){
+        const positions = {};
+        atomGroups.forEach(g => { positions[g.userData.atomId] = [g.position.x, g.position.y, g.position.z]; });
+        return {
+          version: 1,
+          mode: STORAGE_MODE_KEY,
+          config: JSON.parse(JSON.stringify(config)),
+          selectedColor,
+          atomColorEntries: Array.from(atomColorMap.entries()),
+          positions,
+          camera: { pos: [app.camera.position.x, app.camera.position.y, app.camera.position.z], target: [app.controls.target.x, app.controls.target.y, app.controls.target.z] },
+          allColorMode,
+          allColorSelectedColor,
+          allColorApplied: Array.from(allColorAppliedSet.values()),
+          allColorSnapshotEntries: allColorSnapshot ? Array.from(allColorSnapshot.entries()) : null,
+          lightMode
+        };
+      }
+
+      function applyState(app, state){
+        lightMode = !!state.lightMode;
+        config = Object.assign({}, config, state.config || {});
+        selectedColor = (state.selectedColor ?? selectedColor);
+
+        atomColorMap.clear();
+        if (Array.isArray(state.atomColorEntries)){
+          for (const [k,v] of state.atomColorEntries) atomColorMap.set(k, v);
+        }
+
+        allColorMode = !!state.allColorMode;
+        allColorSelectedColor = (state.allColorSelectedColor ?? allColorSelectedColor);
+        allColorAppliedSet = new Set(Array.isArray(state.allColorApplied) ? state.allColorApplied : []);
+        allColorSnapshot = null;
+        if (Array.isArray(state.allColorSnapshotEntries)) allColorSnapshot = new Map(state.allColorSnapshotEntries);
+
+        app.renderer.setPixelRatio(Math.min(window.devicePixelRatio, lightMode ? 1.2 : window.devicePixelRatio));
+        cutGeomCache.clear();
+        createModel(app);
+
+        if (state.positions){
+          atomGroups.forEach(g => {
+            const p = state.positions[g.userData.atomId];
+            if (p){
+              g.position.set(p[0], p[1], p[2]);
+              if (g.userData && g.userData.isClippingAtom) updateAtomCap(g);
+            }
+          });
+        }
+
+        if (state.camera && state.camera.pos && state.camera.target){
+          app.camera.position.set(state.camera.pos[0], state.camera.pos[1], state.camera.pos[2]);
+          app.controls.target.set(state.camera.target[0], state.camera.target[1], state.camera.target[2]);
+          app.controls.update();
+        } else {
+          adjustCamera(app);
+        }
+
+        applyAllColors();
+      }
+
+      function resetAll(app){
+        atomColorMap.clear();
+        selectedColor = 0x1e90ff;
+        allColorMode = false;
+        allColorSnapshot = null;
+        allColorAppliedSet.clear();
+        lastPaintAction = null;
+        lightMode = false;
+
+        config = { range: 1, y: 1, B: 3, C: 3, cutUD: false, cutSide: false, cutDiag: false, layerColorMode: false };
+        cutGeomCache.clear();
+        createModel(app);
+        app.controls.reset();
+        adjustCamera(app);
+      }
+
+      return {
+        key: STORAGE_MODE_KEY,
+        enter(app){
+          readmeBody.innerHTML = README_HCP;
+          if (cleanupEvents) cleanupEvents();
+          cleanupEvents = setupEvents(app);
+          cutGeomCache.clear();
+          createModel(app);
+          adjustCamera(app);
+          syncUI();
+        },
+        exit(app){
+          if (cleanupEvents){ cleanupEvents(); cleanupEvents = null; }          for (const g of atomGroups) app.scene.remove(g);
+          atomGroups = [];
+          cutGeomCache.clear();
+        },
+        rebuild(app){ cutGeomCache.clear(); createModel(app); },
+        adjustCamera,
+        syncUI,
+
+        changeGrid(axis, delta){
+          if (!(axis in config)) return;
+          config[axis] = Math.max(1, config[axis] + delta);
+          cutGeomCache.clear();
+        },
+        setLayerMode(l, n){
+          if (l === 'B') config.B = n;
+          else config[l] = n;
+          if (config.range === 1) cutGeomCache.clear();
+        },
+        toggleCut(t){
+          config['cut'+t] = !config['cut'+t];
+          cutGeomCache.clear();
+        },
+        toggleLayerColorMode(){
+        config.layerColorMode = !config.layerColorMode;
+        cutGeomCache.clear();
+        applyAllColors();
+      },
+        toggleLightMode(app){
+          lightMode = !lightMode;
+          app.renderer.setPixelRatio(Math.min(window.devicePixelRatio, lightMode ? 1.2 : window.devicePixelRatio));
+          cutGeomCache.clear();
+        },
+        toggleAllColorMode(){
+          allColorMode = !allColorMode;
+          if (allColorMode){
+            allColorSelectedColor = selectedColor;
+            allColorSnapshot = new Map(atomColorMap);
+            allColorAppliedSet = new Set(atomGroups.map(g => g.userData.atomId));
+            atomGroups.forEach(g => setAtomMeshesColor(g, allColorSelectedColor));
+          } else {
+            atomColorMap.clear();
+            if (allColorSnapshot) for (const [k,v] of allColorSnapshot.entries()) atomColorMap.set(k,v);
+            allColorSnapshot = null;
+            allColorAppliedSet.clear();
+            cutGeomCache.clear();
+          }
+        },
+        undoPaint(){
+          if (!lastPaintAction) return;
+          const { atomId, hadPrev, prevColor } = lastPaintAction;
+          if (hadPrev) atomColorMap.set(atomId, prevColor);
+          else atomColorMap.delete(atomId);
+          const g = atomGroups.find(x => x.userData && x.userData.atomId === atomId);
+          if (g){
+            const col = getDisplayColor(g.userData.layer, atomId);
+            setAtomMeshesColor(g, col);
+          }
+          lastPaintAction = null;
+        },
+        setSelectedColor(hex){ selectedColor = hex; },
+
+        saveState(app, slot){
+          const st = collectState(app);
+          try { localStorage.setItem(storageKey(STORAGE_MODE_KEY, slot), JSON.stringify(st)); } catch(e) {}
+        },
+        loadState(app, slot){
+          let st = null;
+          try { const s = localStorage.getItem(storageKey(STORAGE_MODE_KEY, slot)); if (s) st = JSON.parse(s); } catch(e) {}
+          if (!st) return false;
+          applyState(app, st);
+          return true;
+        },
+        resetAll
+      };
+    }
+
+ // ===== Mode factory: ABCA (FCC close packed, ABCABC) =====
+ function createAbcaMode(){
+  const STORAGE_MODE_KEY = 'ABCA';
+  // constants (ABCA単体版と同系)
+  const R = 1.0, a = 2.0, layerH = Math.sqrt(2/3) * a, sqrt3 = Math.sqrt(3);
+  // [BLUE] 操作感を優先した経験的パラメータ。
+// 数式の厳密さより、教育現場での体感操作性を重視。
+const SNAP_THRESHOLD = R * 1.2;
+  // state
+  let atomGroups = [];
+  let selectedColor = 0x1e90ff;
+  let config = { range: 1, y: 1, B: 3, C: 3, cutUD: false, cutSide: false, cutDiag: false, layerColorMode: false, fcc: false };
+  const atomColorMap = new Map();
+ let aOuterSixRedMode=false;const aOuterSixRedSet=new Set();
+  let allColorMode = false;
+  let allColorSelectedColor = 0x1e90ff;
+  let allColorAppliedSet = new Set();
+  let allColorSnapshot = null;
+  let lastPaintAction = null; // { atomId, hadPrev, prevColor }
+  let lightMode = false;
+
+  const sphereGeomRender = new THREE.SphereGeometry(R, 32, 24);
+  const sphereGeomCSG = new THREE.SphereGeometry(R, 18, 12);
+  const sphereGeomLight = new THREE.SphereGeometry(R, 18, 12);
+  const circleGeomLight = new THREE.CircleGeometry(R, 24);
+
+  let globalCutPlanes = [];
+  const cutGeomCache = new Map();
+  let cleanupEvents = null;
+
+  function cutFaceColorFrom(hex){ return new THREE.Color(hex).lerp(new THREE.Color(0xffffff), 0.00); }
+  function getDisplayColor(layer,atomId){if(allColorMode)return allColorAppliedSet.has(atomId)?allColorSelectedColor:0x1e90ff;if(aOuterSixRedMode&&aOuterSixRedSet.has(atomId))return 0xff4757;if(atomColorMap.has(atomId))return atomColorMap.get(atomId);if(config.layerColorMode){if(layer.startsWith('A'))return 0x1e90ff;if(layer.startsWith('B'))return 0xff4757;if(layer.startsWith('C'))return 0xffda79;}return 0x1e90ff;}
+ function setAtomMeshesColor(group, hexColor){
+    const sph = group.userData && group.userData.sphereMesh;
+    const cut = group.userData && group.userData.cutMesh;
+    if (sph && sph.material) sph.material.color.setHex(hexColor);
+    if (cut && cut.material) cut.material.color.copy(cutFaceColorFrom(hexColor));
+    group.traverse(c => { if (c.material && c.material.color) c.material.color.setHex(hexColor); });
+  }
+
+  // =================== YELLOW ZONE ===================
+// 近接充填構造（HCP / ABCA）の切断面定義。
+// - 上下面 / 側面（六角柱）/ 対角切断は教材上の意味そのもの。
+// - 一般化より「意図が読めること」を優先。
+// ===================================================
+function buildGlobalCutPlanes(){
+  globalCutPlanes = [];
+  const totalHeight = (config.y * 3) * layerH;
+  const distSide = a * config.range * (sqrt3 / 2);
+  if (config.cutUD){
+    globalCutPlanes.push(new THREE.Plane(new THREE.Vector3(0, -1, 0), totalHeight));
+    globalCutPlanes.push(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0));
+  }
+  if (config.cutSide){
+    for (let i=0;i<6;i++){
+      const ang = (i * 60 + 30) * Math.PI / 180;
+      globalCutPlanes.push(new THREE.Plane(new THREE.Vector3(-Math.cos(ang), 0, -Math.sin(ang)), distSide));
+    }
+  }
+  if (config.cutDiag){
+    const r = config.range;
+    const p1 = new THREE.Vector3(a * (-r + (r/2)), 0, a * (sqrt3/2 * r));
+    const p2 = new THREE.Vector3(a * ( r + (-r/2)), 0, a * (sqrt3/2 * (-r)));
+    const v = p2.clone().sub(p1).normalize();
+    const nRaw = new THREE.Vector3().crossVectors(v, new THREE.Vector3(0,1,0)).normalize();
+    // [BLUE] 切断面の向きをカメラ非依存で固定。
+// 毎回同じ側が残るようにし、授業説明との再現性を確保。
+const ref = new THREE.Vector3(-1,0,-1).normalize();
+    const n = (nRaw.dot(ref) >= 0) ? nRaw : nRaw.clone().negate();
+    globalCutPlanes.push(new THREE.Plane(n, -n.dot(p1)));
+  }
+  // cutDiag はHCPと同式（y軸に平行な対角面）
+}
+
+
+  function updateAtomCap(group){
+    const bodyMesh = group.children.find(c => c.userData && c.userData.isBody);
+    if (!bodyMesh || !bodyMesh.material || !bodyMesh.material.clippingPlanes) return;
+    const localPlanes = bodyMesh.material.clippingPlanes;
+    const offset = group.position.clone().sub(group.userData.originalPos);
+    const caps = group.children.filter(c => c.userData && c.userData.isCap);
+    localPlanes.forEach((lp, i) => {
+      const gp = globalCutPlanes[i];
+      if (!gp) return;
+      lp.constant = gp.constant - offset.dot(gp.normal);
+      const cap = caps[i];
+      if (!cap) return;
+      const dist = lp.distanceToPoint(group.position);
+      if (Math.abs(dist) < R){
+        cap.visible = true;
+        const r = Math.sqrt(Math.max(0, R*R - dist*dist));
+        cap.scale.set(r, r, 1);
+        cap.position.set(0,0,0).addScaledVector(lp.normal, -dist + 0.001);
+        cap.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1), lp.normal.clone().negate());
+      } else {
+        cap.visible = false;
+      }
+    });
+  }
+
+  function activePlanesForAtom(atomPos){
+    const active = [];
+    for (let idx=0; idx<globalCutPlanes.length; idx++){
+      const pl = globalCutPlanes[idx];
+      const d = pl.distanceToPoint(atomPos);
+      if (d < R + 0.01) active.push({ idx, pl });
+    }
+    return active;
+  }
+  function makeCutKey(activeList, atomPos){
+    const parts = [];
+    for (const it of activeList){
+      const n = it.pl.normal;
+      const cLocal = it.pl.constant + n.dot(atomPos);
+      parts.push(`${it.idx}:${Math.round(cLocal*100)/100}`);
+    }
+    return parts.sort().join('\n');
+  }
+  function halfSpaceBoxFromPlane(plane, BIG){
+    const n = plane.normal.clone().normalize();
+    const p0 = n.clone().multiplyScalar(-plane.constant);
+    const geom = new THREE.BoxGeometry(BIG, BIG, BIG);
+    const mesh = new THREE.Mesh(geom, new THREE.MeshBasicMaterial());
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0), n);
+    mesh.position.copy(p0).add(n.clone().multiplyScalar(BIG/2));
+    mesh.updateMatrix();
+    return mesh;
+  }
+  function splitByPlaneDistance(geometry, localPlanes, planeTol=0.02){
+    const g = geometry.toNonIndexed();
+    const pos = g.getAttribute('position');
+    const sphP=[], sphN=[], cutP=[], cutN=[];
+    const v0=new THREE.Vector3(), v1=new THREE.Vector3(), v2=new THREE.Vector3();
+    const centroid=new THREE.Vector3();
+    const fn=new THREE.Vector3();
+    for (let i=0;i<pos.count;i+=3){
+      v0.fromBufferAttribute(pos,i);
+      v1.fromBufferAttribute(pos,i+1);
+      v2.fromBufferAttribute(pos,i+2);
+      centroid.copy(v0).add(v1).add(v2).multiplyScalar(1/3);
+      let minAbs=Infinity;
+      for (const pl of localPlanes){
+        const d = pl.normal.dot(centroid) + pl.constant;
+        const ad = Math.abs(d);
+        if (ad < minAbs) minAbs = ad;
+      }
+      const isCut = minAbs < planeTol;
+      if (isCut){
+        fn.copy(v1).sub(v0).cross(v2.clone().sub(v0)).normalize();
+        cutP.push(v0.x,v0.y,v0.z, v1.x,v1.y,v1.z, v2.x,v2.y,v2.z);
+        cutN.push(fn.x,fn.y,fn.z, fn.x,fn.y,fn.z, fn.x,fn.y,fn.z);
+      } else {
+        const n0=v0.clone().normalize(), n1=v1.clone().normalize(), n2=v2.clone().normalize();
+        sphP.push(v0.x,v0.y,v0.z, v1.x,v1.y,v1.z, v2.x,v2.y,v2.z);
+        sphN.push(n0.x,n0.y,n0.z, n1.x,n1.y,n1.z, n2.x,n2.y,n2.z);
+      }
+    }
+    const makeGeom=(P,N)=>{
+      const gg = new THREE.BufferGeometry();
+      gg.setAttribute('position', new THREE.Float32BufferAttribute(P,3));
+      gg.setAttribute('normal', new THREE.Float32BufferAttribute(N,3));
+      return gg;
+    };
+    return { geomSphere: makeGeom(sphP,sphN), geomCut: makeGeom(cutP,cutN) };
+  }
+  function buildCutGeoms(atomPos, activeList){
+    const key = makeCutKey(activeList, atomPos);
+    const cached = cutGeomCache.get(key);
+    if (cached) return cached;
+    const localPlanes = activeList.map(it => {
+      const n = it.pl.normal.clone();
+      const c = it.pl.constant + n.dot(atomPos);
+      return new THREE.Plane(n, c);
+    });
+    const sphereLocal = new THREE.Mesh(sphereGeomCSG, new THREE.MeshBasicMaterial());
+    sphereLocal.updateMatrix();
+    const BIG = Math.max(a * config.range * 8, (config.y * 3) * layerH + 20, 50);
+    let current = sphereLocal;
+    for (const lp of localPlanes){
+      const hs = halfSpaceBoxFromPlane(lp, BIG);
+      current = CSG.intersect(current, hs);
+      current.updateMatrix();
+    }
+    const out = splitByPlaneDistance(current.geometry, localPlanes, 0.02);
+    cutGeomCache.set(key, out);
+    return out;
+  }
+
+  function addAtom(x, y, z, layer, id, app){
+    const group = new THREE.Group();
+    group.position.set(x, y, z);
+    const atomId = `${layer}_${id}`;
+    group.userData = { originalPos: new THREE.Vector3(x,y,z), layer, atomId, sphereMesh: null, cutMesh: null, isClippingAtom: false };
+    const baseColor = getDisplayColor(layer, atomId);
+
+    // light mode: clipping + cap
+    // =================== YELLOW ZONE ===================
+// 描画は二系統（高精細 CSG / 軽量 Clipping）を意図的に分離。
+// - CSG：実ジオメトリを切断（正確だが重い）
+// - Clipping：見た目の切断（軽量・教育現場向け）
+// 教育用途・端末性能差を考慮し、統合しない。
+// ===================================================
+if (lightMode && globalCutPlanes.length > 0){
+      const localPlanes = globalCutPlanes.map(p => p.clone());
+      const bodyMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness:0.3, metalness:0.0, clippingPlanes: localPlanes });
+      const body = new THREE.Mesh(sphereGeomLight, bodyMat);
+      body.userData.isBody = true;
+      group.add(body);
+      group.userData.sphereMesh = body;
+      localPlanes.forEach(() => {
+        const cap = new THREE.Mesh(circleGeomLight, new THREE.MeshStandardMaterial({ color: baseColor, clippingPlanes: localPlanes, side: THREE.DoubleSide, roughness:0.3, metalness:0.0 }));
+        cap.userData.isCap = true;
+        cap.raycast = () => {};
+        group.add(cap);
+      });
+      group.userData.isClippingAtom = true;
+      app.scene.add(group);
+      atomGroups.push(group);
+      updateAtomCap(group);
+      return;
+    }
+
+    // normal mode: sphere + optional CSG cut
+    const sphereMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness:0.3, metalness:0.0 });
+    const sphere = new THREE.Mesh(sphereGeomRender, sphereMat);
+    sphere.userData.isBody = true;
+    group.add(sphere);
+    group.userData.sphereMesh = sphere;
+
+    if (CSG && globalCutPlanes.length > 0){
+      const atomPos = new THREE.Vector3(x,y,z);
+      const active = activePlanesForAtom(atomPos);
+      if (active.length > 0){
+        try{
+          group.remove(sphere);
+          const { geomSphere, geomCut } = buildCutGeoms(atomPos, active);
+          const sphMesh = new THREE.Mesh(geomSphere, sphereMat);
+          sphMesh.userData.isBody = true;
+          const cutMat = new THREE.MeshStandardMaterial({ color: cutFaceColorFrom(baseColor), roughness:0.3, metalness:0.0, side: THREE.DoubleSide });
+          const cutMesh = new THREE.Mesh(geomCut, cutMat);
+          cutMesh.userData.isBody = true;
+          group.add(sphMesh);
+          group.add(cutMesh);
+          group.userData.sphereMesh = sphMesh;
+          group.userData.cutMesh = cutMesh;
+        } catch(e){ /* fallback keep sphere */ }
+      }
+    }
+
+    app.scene.add(group);
+    atomGroups.push(group);
+  }
+
+  function rebuildAOuterSixSet(){aOuterSixRedSet.clear();if(config.range!==1)return;const totalLayers=config.y*3,outer=['q1s0','q0s1','q-1s0','q0s-1','q1s-1','q-1s1'];for(const id of outer){aOuterSixRedSet.add(`A_0_${id}`);aOuterSixRedSet.add(`A_${totalLayers}_${id}`);}}
+// ===== layers =====
+  function drawLayerA(y,type,isEdge,app){const r=config.range;if(config.fcc&&isEdge){addAtom(0,y,0,type,'q0s0',app);return;}for(let q=-r;q<=r;q++)for(let s=-r;s<=r;s++)if(Math.abs(-q-s)<=r)addAtom(a*(q+s/2),y,a*(sqrt3/2*s),type,`q${q}s${s}`,app);}
+ function drawLayerBC(y, type, layerIdx, app){
+    const isB = (type === 'B');
+    // 平面=1のとき：中間層簡略（3/6）
+    if (config.range === 1){
+      const offset = isB ? 0 : Math.PI;
+      const r1 = a / sqrt3, r2 = a * sqrt3 / 3 * 2;
+      const ids3 = isB ? ['q0s0','q-1s0','q0s-1'] : ['q0s0','q0s-1','q1s-1'];
+      const ids6 = isB ? ['q0s1','q1s-1','q-1s1'] : ['q-1s0','q1s0','q0s1'];
+      for (let i=0;i<3;i++){
+        addAtom(
+          r1 * Math.cos((i * 2 * Math.PI / 3) + offset + Math.PI/2),
+          y,
+          r1 * Math.sin((i * 2 * Math.PI / 3) + offset + Math.PI/2),
+          `${type}_${layerIdx}`,
+          ids3[i],
+          app
+        );
+      }
+      if (config[type] === 6){
+        for (let i=0;i<3;i++){
+          addAtom(
+            r2 * Math.cos((i * 2 * Math.PI / 3) + offset - Math.PI/2),
+            y,
+            r2 * Math.sin((i * 2 * Math.PI / 3) + offset - Math.PI/2),
+            `${type}_${layerIdx}`,
+            ids6[i],
+            app
+          );
+        }
+      }
+      return;
+    }
+
+    // 通常：六角柱境界内に配置
+    const r = config.range;
+    const limitSide = a * r * (sqrt3 / 2);
+    for (let q = -r - 1; q <= r + 1; q++){
+      for (let s = -r - 1; s <= r + 1; s++){
+        const bx = isB ? a * (q + s/2 + 1/2) : a * (q + s/2);
+        const bz = isB ? a * (sqrt3/2 * s + sqrt3/6) : a * (sqrt3/2 * s + sqrt3/3);
+        let inside = true;
+        for (let i=0;i<6;i++){
+          const ang = (i * 60 + 30) * Math.PI / 180;
+          const nx = Math.cos(ang), nz = Math.sin(ang);
+          if (bx * nx + bz * nz > limitSide + 0.01){ inside = false; break; }
+        }
+        if (inside) addAtom(bx, y, bz, `${type}_${layerIdx}`, `q${q}s${s}`, app);
+      }
+    }
+  }
+
+  function createModel(app){
+    for (const g of atomGroups) app.scene.remove(g);
+    atomGroups = [];
+    buildGlobalCutPlanes();
+    const totalLayers = config.y * 3;
+    for (let i=0; i<=totalLayers; i++){
+      const yy = i * layerH;
+      const lIdx = i % 3;
+      if(lIdx===0)drawLayerA(yy,`A_${i}`,(i===0||i===totalLayers),app);
+      else if (lIdx === 1) drawLayerBC(yy, 'B', i, app);
+      else drawLayerBC(yy, 'C', i, app);
+    }
+    rebuildAOuterSixSet();applyAllColors();
+  }
+
+  function applyAllColors(){
+    for (const g of atomGroups){
+      const col = getDisplayColor(g.userData.layer, g.userData.atomId);
+      setAtomMeshesColor(g, col);
+    }
+  }
+
+  function adjustCamera(app){
+    const totalHeight = (config.y * 3) * layerH;
+    const maxDim = Math.max(a * config.range * 1.5, totalHeight / 2);
+    const idealDist = maxDim * 3.5 + 8;
+    const dir = new THREE.Vector3();
+    app.camera.getWorldDirection(dir).negate();
+    const center = new THREE.Vector3(0, totalHeight / 2, 0);
+    app.camera.position.copy(center).add(dir.multiplyScalar(idealDist));
+    app.controls.target.copy(center);
+    app.controls.update();
+  }
+
+  function setupEvents(app){
+    // HCPと同じ
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    let draggedAtom = null;
+    let dragPlane = new THREE.Plane();
+    let dragOffset = new THREE.Vector3();
+    let mouseDownPos = new THREE.Vector2();
+
+    const onDown = (e) => {
+      const cx = e.touches ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches ? e.touches[0].clientY : e.clientY;
+      if (e.target.closest && e.target.closest('#ui')) return;
+      mouse.x = (cx / window.innerWidth) * 2 - 1;
+      mouse.y = -(cy / window.innerHeight) * 2 + 1;
+      mouseDownPos.copy(mouse);
+      raycaster.setFromCamera(mouse, app.camera);
+      const intersects = raycaster.intersectObjects(atomGroups, true);
+      if (intersects.length > 0){
+        let t = intersects[0].object;
+        while (t && t.parent !== app.scene) t = t.parent;
+        draggedAtom = t;
+        app.controls.enabled = false;
+        dragPlane.setFromNormalAndCoplanarPoint(app.camera.getWorldDirection(new THREE.Vector3()).negate(), draggedAtom.position);
+        const inter = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(dragPlane, inter)) dragOffset.copy(inter).sub(draggedAtom.position);
+      }
+    };
+    const onMove = (e) => {
+      if (!draggedAtom) return;
+      const cx = e.touches ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches ? e.touches[0].clientY : e.clientY;
+      mouse.x = (cx / window.innerWidth) * 2 - 1;
+      mouse.y = -(cy / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, app.camera);
+      const inter = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(dragPlane, inter)){
+        draggedAtom.position.copy(inter.sub(dragOffset));
+        if (draggedAtom.userData && draggedAtom.userData.isClippingAtom) updateAtomCap(draggedAtom);
+      }
+    };
+    const onUp = () => {
+      if (!draggedAtom) return;
+      if (mouse.distanceTo(mouseDownPos) < 0.02){
+        const id = draggedAtom.userData.atomId;
+        lastPaintAction = { atomId: id, hadPrev: atomColorMap.has(id), prevColor: atomColorMap.has(id) ? atomColorMap.get(id) : 0x1e90ff };
+        atomColorMap.set(id, selectedColor);
+        const col = getDisplayColor(draggedAtom.userData.layer, id);
+        setAtomMeshesColor(draggedAtom, col);
+      }
+      if (draggedAtom.position.distanceTo(draggedAtom.userData.originalPos) < SNAP_THRESHOLD){
+        draggedAtom.position.copy(draggedAtom.userData.originalPos);
+        if (draggedAtom.userData && draggedAtom.userData.isClippingAtom) updateAtomCap(draggedAtom);
+      }
+      draggedAtom = null;
+      app.controls.enabled = true;
+    };
+
+    app.renderer.domElement.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    return () => {
+      app.renderer.domElement.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+  }
+
+  function syncUI(){
+    document.getElementById('val-hcp-y').innerText = String(config.y);
+    document.getElementById('val-hcp-range').innerText = String(config.range);
+
+    const b3 = document.getElementById('b3');
+    const b6 = document.getElementById('b6');
+    const c3 = document.getElementById('c3');
+    const c6 = document.getElementById('c6');
+    if (b3) b3.classList.toggle('active', config.B === 3);
+    if (b6) b6.classList.toggle('active', config.B === 6);
+    if (c3) c3.classList.toggle('active', config.C === 3);
+    if (c6) c6.classList.toggle('active', config.C === 6);
+
+    const cud = document.getElementById('cutUD');
+    const cside = document.getElementById('cutSide');
+    if (cud){ cud.innerText = '上下面: ' + (config.cutUD ? 'ON' : 'OFF'); cud.classList.toggle('active', !!config.cutUD); }
+    if (cside){ cside.innerText = '側面(六角柱): ' + (config.cutSide ? 'ON' : 'OFF'); cside.classList.toggle('active', !!config.cutSide); }
+ const cdiag=document.getElementById('cutDiag');if(cdiag){cdiag.innerText='対角線: '+(config.cutDiag?'ON':'OFF');cdiag.classList.toggle('active',!!config.cutDiag);}
+
+    const lc = document.getElementById('layerColorBtn');
+    if (lc){ lc.innerText = '層別色分け: ' + (config.layerColorMode ? 'ON' : 'OFF'); lc.classList.toggle('active', !!config.layerColorMode); }
+
+    const lb = document.getElementById('lightBtn');
+    if (lb){ lb.innerText = '軽量モード: ' + (lightMode ? 'ON' : 'OFF'); lb.classList.toggle('active', lightMode); }
+
+    const fbtn=document.getElementById('fccBtn');if(fbtn){fbtn.innerText='A層(上下)中心のみ: '+(config.fcc?'ON':'OFF');fbtn.classList.toggle('active',!!config.fcc);}const rbtn=document.getElementById('markA6Btn');if(rbtn){rbtn.innerText='A層(上下) 外側6原子を赤で表示: '+(aOuterSixRedMode?'ON':'OFF');rbtn.classList.toggle('active',!!aOuterSixRedMode);}const ac = document.getElementById('allColorBtn');
+    if (ac){ ac.innerText = '全原子を選択色に: ' + (allColorMode ? 'ON' : 'OFF'); ac.classList.toggle('active', allColorMode); }
+
+    document.querySelectorAll('.color-p').forEach(p => p.classList.remove('active'));
+    const match = Array.from(document.querySelectorAll('#palette .color-p')).find(el => parseInt(el.dataset.col) === selectedColor);
+    (match || document.getElementById('p-blue'))?.classList.add('active');
+
+    document.getElementById('modeBCC').classList.remove('active');
+    document.getElementById('modeFCC').classList.remove('active');
+    document.getElementById('modeHCP').classList.remove('active');
+    const mab = document.getElementById('modeABCA'); if (mab) mab.classList.add('active');
+  }
+
+  // =================== YELLOW ZONE ===================
+// 状態保存 / 復元の「契約」。
+// - collectState と applyState は対称性を保つ。
+// - 冗長に見えても、保存形式の安定性を最優先。
+// - 教育現場で「保存した状態が壊れる」事故を防ぐため。
+// ===================================================
+function collectState(app){
+    const positions = {};
+    atomGroups.forEach(g => { positions[g.userData.atomId] = [g.position.x, g.position.y, g.position.z]; });
+    return {
+      version: 1,
+      mode: STORAGE_MODE_KEY,
+      config: JSON.parse(JSON.stringify(config)),
+      selectedColor,
+      atomColorEntries: Array.from(atomColorMap.entries()),
+      positions,
+      camera: { pos: [app.camera.position.x, app.camera.position.y, app.camera.position.z], target: [app.controls.target.x, app.controls.target.y, app.controls.target.z] },
+      allColorMode,
+      allColorSelectedColor,
+      allColorApplied: Array.from(allColorAppliedSet.values()),
+      allColorSnapshotEntries: allColorSnapshot?Array.from(allColorSnapshot.entries()):null,
+ lightMode,
+ aOuterSixRedMode
+ };
+  }
+
+  function applyState(app, state){
+    lightMode=!!state.lightMode;aOuterSixRedMode=!!state.aOuterSixRedMode;
+    config = Object.assign({}, config, state.config || {});
+    selectedColor = (state.selectedColor ?? selectedColor);
+    atomColorMap.clear();
+    if (Array.isArray(state.atomColorEntries)){
+      for (const [k,v] of state.atomColorEntries) atomColorMap.set(k,v);
+    }
+    allColorMode = !!state.allColorMode;
+    allColorSelectedColor = (state.allColorSelectedColor ?? allColorSelectedColor);
+    allColorAppliedSet = new Set(Array.isArray(state.allColorApplied) ? state.allColorApplied : []);
+    allColorSnapshot = null;
+    if (Array.isArray(state.allColorSnapshotEntries)) allColorSnapshot = new Map(state.allColorSnapshotEntries);
+
+    app.renderer.setPixelRatio(Math.min(window.devicePixelRatio, lightMode ? 1.2 : window.devicePixelRatio));
+    cutGeomCache.clear();
+    createModel(app);
+
+    if (state.positions){
+      atomGroups.forEach(g => {
+        const p = state.positions[g.userData.atomId];
+        if (p){
+          g.position.set(p[0],p[1],p[2]);
+          if (g.userData && g.userData.isClippingAtom) updateAtomCap(g);
+        }
+      });
+    }
+    if (state.camera && state.camera.pos && state.camera.target){
+      app.camera.position.set(state.camera.pos[0], state.camera.pos[1], state.camera.pos[2]);
+      app.controls.target.set(state.camera.target[0], state.camera.target[1], state.camera.target[2]);
+      app.controls.update();
+    } else {
+      adjustCamera(app);
+    }
+    applyAllColors();
+  }
+
+  function resetAll(app){
+    atomColorMap.clear();
+    selectedColor = 0x1e90ff;
+    allColorMode = false;
+    allColorSnapshot = null;
+    allColorAppliedSet.clear();
+    lastPaintAction=null;lightMode=false;aOuterSixRedMode=false;config={range:1,y:1,B:3,C:3,cutUD:false,cutSide:false,cutDiag:false,layerColorMode:false,fcc:false};
+    cutGeomCache.clear();
+    createModel(app);
+    app.controls.reset();
+    adjustCamera(app);
+  }
+
+  return {
+    key: STORAGE_MODE_KEY,
+    enter(app){
+      readmeBody.innerHTML = README_ABCA; // ABCA専用README
+      if (cleanupEvents) cleanupEvents();
+      cleanupEvents = setupEvents(app);
+      cutGeomCache.clear();
+      createModel(app);
+      adjustCamera(app);
+      syncUI();
+    },
+    exit(app){
+      if (cleanupEvents){ cleanupEvents(); cleanupEvents = null; }
+      for (const g of atomGroups) app.scene.remove(g);
+      atomGroups = [];
+      cutGeomCache.clear();
+    },
+    rebuild(app){ cutGeomCache.clear(); createModel(app); },
+    adjustCamera,
+    syncUI,
+    changeGrid(axis, delta){
+      if (!(axis in config)) return;
+      config[axis] = Math.max(1, config[axis] + delta);
+      cutGeomCache.clear();
+    },
+    setLayerMode(l, n){
+      if (l === 'B') config.B = n;
+      else if (l === 'C') config.C = n;
+      else config[l] = n;
+      if (config.range === 1) cutGeomCache.clear();
+    },
+    toggleCut(t){
+      config['cut'+t] = !config['cut'+t];
+      cutGeomCache.clear();
+    },
+    toggleLayerColorMode(){
+      config.layerColorMode = !config.layerColorMode;
+      cutGeomCache.clear();
+      applyAllColors();
+    },
+    toggleFcc(){config.fcc=!config.fcc;cutGeomCache.clear();},
+    toggleAOuterSixRed(){aOuterSixRedMode=!aOuterSixRedMode;applyAllColors();},
+    toggleLightMode(app){
+      lightMode = !lightMode;
+      app.renderer.setPixelRatio(Math.min(window.devicePixelRatio, lightMode ? 1.2 : window.devicePixelRatio));
+      cutGeomCache.clear();
+    },
+    toggleAllColorMode(){
+      allColorMode = !allColorMode;
+      if (allColorMode){
+        allColorSelectedColor = selectedColor;
+        allColorSnapshot = new Map(atomColorMap);
+        allColorAppliedSet = new Set(atomGroups.map(g => g.userData.atomId));
+        atomGroups.forEach(g => setAtomMeshesColor(g, allColorSelectedColor));
+      } else {
+        atomColorMap.clear();
+        if (allColorSnapshot) for (const [k,v] of allColorSnapshot.entries()) atomColorMap.set(k,v);
+        allColorSnapshot = null;
+        allColorAppliedSet.clear();
+        cutGeomCache.clear();
+      }
+    },
+    undoPaint(){
+      if (!lastPaintAction) return;
+      const { atomId, hadPrev, prevColor } = lastPaintAction;
+      if (hadPrev) atomColorMap.set(atomId, prevColor);
+      else atomColorMap.delete(atomId);
+      const g = atomGroups.find(x => x.userData && x.userData.atomId === atomId);
+      if (g){
+        const col = getDisplayColor(g.userData.layer, atomId);
+        setAtomMeshesColor(g, col);
+      }
+      lastPaintAction = null;
+    },
+    setSelectedColor(hex){ selectedColor = hex; },
+    saveState(app, slot){
+      const st = collectState(app);
+      try { localStorage.setItem(storageKey(STORAGE_MODE_KEY, slot), JSON.stringify(st)); } catch(e) {}
+    },
+    loadState(app, slot){
+      let st = null;
+      try { const s = localStorage.getItem(storageKey(STORAGE_MODE_KEY, slot)); if (s) st = JSON.parse(s); } catch(e) {}
+      if (!st) return false;
+      applyState(app, st);
+      return true;
+    },
+    resetAll
+  };
+ }
+
+// =================== YELLOW ZONE ===================
+// モード境界（BCC / FCC / HCP / ABCA）の唯一の切替点。
+// - enter / exit は必ず対で呼ぶ（イベント・原子群・UIの整合性維持）。
+// - 各モードの state はモード内に閉じ込める。
+// - ここを一般化・省略すると、リークや表示残骸が発生しやすい。
+// ===================================================
+// ===== App: Modes registry =====
+    const App = {
+      modes: {
+        BCC: createCubicMode('BCC'),
+        FCC: createCubicMode('FCC'),
+        HCP: createHcpMode(),
+ ABCA: createAbcaMode()
+      },
+      currentMode: null,
+      setMode(key){
+        const prevKey = this.currentMode ? this.currentMode.key : null;
+        // ABCA→FCC の直前にABCAカメラを保存（戻ったときに復元するため）
+        // [BLUE] ABCA から FCC へ切り替える際は、比較しやすさを優先し
+// FCC を全リセット状態で表示する。
+// 教育目的の判断であり、将来変更される可能性あり。
+if (prevKey === 'ABCA' && key === 'FCC') {
+          abcaCamSnapshot = {
+            pos: [AppCtx.camera.position.x, AppCtx.camera.position.y, AppCtx.camera.position.z],
+            target: [AppCtx.controls.target.x, AppCtx.controls.target.y, AppCtx.controls.target.z]
+          };
+        }
+        // FCC→ABCA の直後に保存済みカメラを復元
+        if (prevKey === 'FCC' && key === 'ABCA' && abcaCamSnapshot) {
+          AppCtx.camera.position.set(abcaCamSnapshot.pos[0], abcaCamSnapshot.pos[1], abcaCamSnapshot.pos[2]);
+          AppCtx.controls.target.set(abcaCamSnapshot.target[0], abcaCamSnapshot.target[1], abcaCamSnapshot.target[2]);
+          AppCtx.controls.update();
+        }
+
+        if (this.currentMode && this.currentMode.key === key) return;
+        if (this.currentMode) this.currentMode.exit(AppCtx);
+        this.currentMode = this.modes[key];
+        setUIMode(key);
+        // mode button UI
+        document.getElementById('modeBCC').classList.toggle('active', key === 'BCC');
+        document.getElementById('modeFCC').classList.toggle('active', key === 'FCC');
+        const mh=document.getElementById('modeHCP'); if(mh) mh.classList.toggle('active', key === 'HCP');
+ const ma=document.getElementById('modeABCA'); if(ma) ma.classList.toggle('active', key === 'ABCA');
+        this.currentMode.enter(AppCtx);
+        // ABCA → FCC のときは、FCCを全リセット状態で表示（比較しやすくする）
+        if (prevKey === 'ABCA' && key === 'FCC') {
+          this.currentMode.resetAll(AppCtx);
+        }
+      }
+    };
+
+    
+
+// ===== UI mode switching (HCP専用UIの表示切替) =====
+// [BLUE] モードごとの UI 出し分け。
+// 学習者を迷わせないため、関係のない UI は表示しない。
+// 教材設計上の判断。
+function setUIMode(modeKey){
+  const isClosePacked = (modeKey === 'HCP' || modeKey === 'ABCA');
+  const bgBtn = document.getElementById('bgWhiteBtn');
+  if (bgBtn){
+    bgBtn.style.display = isClosePacked ? '' : 'none';
+    if (isClosePacked){ bgBtn.innerText = '背景白（空隙観察 HCP ABCA連動）: ' + (sharedBgWhite ? 'ON' : 'OFF'); bgBtn.classList.toggle('active', sharedBgWhite); }
+  }
+  const cubicSize = document.getElementById('cubicSizeGroup');
+  const hcpSize = document.getElementById('hcpSizeGroup');
+  const hcpLayer = document.getElementById('hcpLayerModeSection');
+  const cubicCut = document.getElementById('cubicCutGroup');
+  const hcpCut = document.getElementById('hcpCutGroup');
+  const layerBtn = document.getElementById('layerColorBtn');
+
+  if (cubicSize) cubicSize.style.display = isClosePacked ? 'none' : '';
+  if (hcpSize) hcpSize.style.display = isClosePacked ? '' : 'none';
+  if (hcpLayer) hcpLayer.style.display = isClosePacked ? '' : 'none';
+  if (cubicCut) cubicCut.style.display = isClosePacked ? 'none' : '';
+  if (hcpCut) hcpCut.style.display = isClosePacked ? '' : 'none';
+  if (layerBtn) { layerBtn.style.display = isClosePacked ? '' : 'none'; if (!isClosePacked) layerBtn.classList.remove('active'); }
+
+ const cdiagBtn = document.getElementById('cutDiag');
+ if (cdiagBtn) cdiagBtn.style.display = '';
+
+ const cRow = document.getElementById('cLayerRow');
+ if (cRow) cRow.style.display = (modeKey === 'ABCA') ? '' : 'none';
+
+ const abcaSec=document.getElementById('abcaFccSection');if(abcaSec)abcaSec.style.display=(modeKey==='ABCA')?'':'none';
+ const a6=document.getElementById('markA6Btn');if(a6)a6.style.display=(modeKey==='ABCA')?'':'none';
+}
+
+// ===== Global UI actions (モードに依存するが入口は applyAppState に限定) =====
+    window.changeGrid = (axis, delta) => applyAppState(() => App.currentMode.changeGrid(axis, delta), { rebuild: true, camera: true, ui: true });
+    window.toggleClip = (axis) => applyAppState(() => App.currentMode.toggleClip(axis), { rebuild: true, camera: true, ui: true });
+
+    window.setLayerMode = (l, n) => applyAppState(() => { if (App.currentMode.key === 'HCP' || App.currentMode.key === 'ABCA') App.currentMode.setLayerMode(l, n); }, { rebuild: true, camera: true, ui: true });
+    window.toggleCut = (t) => applyAppState(() => { if (App.currentMode.key === 'HCP' || App.currentMode.key === 'ABCA') App.currentMode.toggleCut(t); }, { rebuild: true, camera: true, ui: true });
+    window.toggleLayerColorMode = () => applyAppState(() => { if (App.currentMode.key === 'HCP' || App.currentMode.key === 'ABCA') App.currentMode.toggleLayerColorMode(); }, { rebuild: true, camera: true, ui: true });
+ window.toggleFcc=()=>applyAppState(()=>{if(App.currentMode.key==='ABCA')App.currentMode.toggleFcc();},{rebuild:true,camera:true,ui:true});
+ window.toggleAOuterSixRed=()=>applyAppState(()=>{if(App.currentMode.key==='ABCA')App.currentMode.toggleAOuterSixRed();},{rebuild:false,camera:false,ui:true});
+
+    window.toggleLightMode = () => applyAppState(() => App.currentMode.toggleLightMode(AppCtx), { rebuild: true, camera: true, ui: true });
+ window.toggleBgWhite = () => applyAppState(() => {
+  if (App.currentMode.key === 'HCP' || App.currentMode.key === 'ABCA') {
+    sharedBgWhite = !sharedBgWhite;
+    applySceneBackground(sharedBgWhite);
+    const bg = document.getElementById('bgWhiteBtn');
+    if (bg){ bg.innerText = '背景白（空隙観察 HCP ABCA連動）: ' + (sharedBgWhite ? 'ON' : 'OFF'); bg.classList.toggle('active', sharedBgWhite); }
+  }
+}, { rebuild: false, camera: false, ui: false });
+
+    window.toggleAllColorMode = () => {
+      // OFF→ON は rebuild不要（単体同等）; ON→OFF は rebuild必要
+      const before = document.getElementById('allColorBtn').classList.contains('active');
+      applyAppState(() => App.currentMode.toggleAllColorMode(), { rebuild: before, camera: before, ui: true });
+      if (!before) App.currentMode.syncUI(AppCtx);
+      if (!before) return;
+    };
+    window.undoPaint = () => applyAppState(() => App.currentMode.undoPaint(), { rebuild: false, camera: false, ui: false });
+
+    window.saveState = (slot) => applyAppState(() => {
+      App.currentMode.saveState(AppCtx, slot);
+      flash('save'+slot, `保存${slot} ✓`);
+    }, { rebuild: false, camera: false, ui: false });
+
+    window.loadState = (slot) => applyAppState(() => {
+      const ok = App.currentMode.loadState(AppCtx, slot);
+      if (ok) flash('load'+slot, `呼出${slot} ✓`);
+    }, { rebuild: false, camera: false, ui: true });
+
+    window.resetAll = () => applyAppState(() => App.currentMode.resetAll(AppCtx), { rebuild: false, camera: false, ui: true });
+
+    // palette (selectedColor only)
+    document.getElementById('palette').addEventListener('click', (e) => {
+      if (e.target && e.target.dataset && e.target.dataset.col){
+        const col = parseInt(e.target.dataset.col);
+        applyAppState(() => App.currentMode.setSelectedColor(col), { rebuild: false, camera: false, ui: true });
+      }
+    });
+
+    // mode buttons
+    { const el=document.getElementById('modeBCC'); if(el) el.addEventListener('click', () => applyAppState(() => App.setMode('BCC'), { rebuild: false, camera: false, ui: false })); }
+    { const el=document.getElementById('modeFCC'); if(el) el.addEventListener('click', () => applyAppState(() => App.setMode('FCC'), { rebuild: false, camera: false, ui: false })); }
+    { const el=document.getElementById('modeHCP'); if(el) el.addEventListener('click', () => applyAppState(() => App.setMode('HCP'), { rebuild: false, camera: false, ui: false })); }
+
+    {const el=document.getElementById('modeABCA');if(el)el.addEventListener('click',()=>applyAppState(()=>App.setMode('ABCA'),{rebuild:false,camera:false,ui:false}));}
+// resize
+    window.addEventListener('resize', () => {
+      AppCtx.camera.aspect = window.innerWidth / window.innerHeight;
+      AppCtx.camera.updateProjectionMatrix();
+      AppCtx.renderer.setSize(window.innerWidth, window.innerHeight, false);
+      if (App.currentMode) App.currentMode.adjustCamera(AppCtx);
+    });
+
+    // animate
+    function animate(){
+      requestAnimationFrame(animate);
+      mainLight.position.copy(camera.position);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // ===== boot =====
+    App.setMode('BCC'); // default
+    animate();
+  </script>
+</body>
+</html>
